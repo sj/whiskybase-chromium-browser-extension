@@ -21,7 +21,7 @@
  */
 'use strict';
 
-importScripts('whiskybase.js', 'known-pages.js');
+importScripts('whiskybase.js', 'known-pages.js', 'sheets.js');
 
 const BADGES = {
   match: { text: 'WB', color: '#1f5fa8', title: 'Found on Whiskybase' },
@@ -31,6 +31,14 @@ const BADGES = {
 };
 
 const AUTO_MIN_CONFIDENCE = 0.9; // detections below this are only searched on request
+
+// Looked up by itself: a confident detection on a page; in a Google Sheet, any
+// whisky in the cells, since the user picked those cells (a sheet has no shop's
+// signs of a bottle on sale to be confident about).
+function autoLookup(result) {
+  if (result.source === 'sheets') return result.status !== 'none';
+  return result.status === 'whisky' && result.confidence >= AUTO_MIN_CONFIDENCE;
+}
 const CACHE_MS = 60 * 60 * 1000; // reuse a search result for an hour
 const MIN_GAP_MS = 3000; // at least this long between requests to Whiskybase
 const BLOCKED_PAUSE_MS = 2 * 60 * 1000; // no requests of the background's own this long after rate limiting or another check
@@ -202,6 +210,7 @@ async function setLookup(tabId, lookup) {
  * outcome already in hand (read from such a tab).
  */
 async function lookup(tabId, pageUrl, whisky, searched) {
+  if (whisky && whisky.wbId) return lookupById(tabId, pageUrl, whisky.wbId);
   const query = Whiskybase.buildQuery(whisky);
   const base = { pageUrl, query, searchUrl: Whiskybase.searchUrl(query) };
   if (!query) return setLookup(tabId, { ...base, state: 'error', error: 'Nothing to search for' });
@@ -230,6 +239,26 @@ async function lookup(tabId, pageUrl, whisky, searched) {
   if (match && Number.isInteger(tabId)) setBadge(tabId, 'match', `${Whiskybase.displayId(match.id)} ${match.text}`);
 }
 
+/**
+ * A bottle whose Whiskybase ID is known already (from a Google Sheet's cells):
+ * no search, its page is the match. Stored as a lookup like any other.
+ */
+async function lookupById(tabId, pageUrl, id) {
+  const url = Whiskybase.WHISKY_URL + id;
+  const base = { pageUrl, query: '', searchUrl: url, byId: true };
+  if (!(await chrome.permissions.contains({ origins: Whiskybase.HOSTS }))) {
+    return setLookup(tabId, { ...base, state: 'noaccess' });
+  }
+  await setLookup(tabId, { ...base, state: 'searching' });
+  const r = await cachedFetch(`bottle:${id}`, url, Whiskybase.analyseBottleHtml);
+  if (pageUrls.get(tabId) !== pageUrl) return; // moved on meanwhile
+  if (r.state !== 'ok') return setLookup(tabId, { ...base, state: r.state, error: r.error, status: r.status });
+  if (!r.page.name) return setLookup(tabId, { ...base, state: 'error', error: `No bottle WB${id} on Whiskybase` });
+  const match = { id, url, text: r.page.name, rating: r.page.rating, photo: r.page.photo };
+  await setLookup(tabId, { ...base, state: 'match', total: 1, cached: !!r.cached, match, candidates: [match] });
+  if (Number.isInteger(tabId)) setBadge(tabId, 'match', `${Whiskybase.displayId(id)} ${match.text}`);
+}
+
 // ---------------------------------------------------------------------------
 // Bottles matched before, by page address (known:<key>), so that a list of
 // bottles linking to those pages can show them with their rating (content.js).
@@ -252,6 +281,7 @@ async function pageCanonical(tabId, pageUrl) {
 // address, so a parameter the page's canonical address leaves out doesn't count.
 // Not a home page, which some sites give as every page's canonical address.
 async function rememberMatch(tabId, pageUrl, match) {
+  if (SheetCells.isSheet(pageUrl)) return; // cells in a spreadsheet: no page that lists link to
   const key = KnownPages.key(pageUrl);
   if (!key) return;
   const keys = [`known:${key}`];
@@ -572,14 +602,14 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
   if (msg.type !== 'whisky:detection' || !sender.tab || sender.frameId !== 0) return;
   const tabId = sender.tab.id;
-  const { status, whisky, confidence, url, listing } = msg.result;
+  const { status, whisky, url } = msg.result;
   if (Whiskybase.isWhiskybasePage(url)) return;
   setBadge(tabId, status, whisky.name);
   storeDetected(tabId, msg.result);
 
   const previousUrl = pageUrls.get(tabId);
   pageUrls.set(tabId, url);
-  if (status === 'whisky' && confidence >= AUTO_MIN_CONFIDENCE) {
+  if (autoLookup(msg.result)) {
     lookup(tabId, url, whisky);
   } else if (previousUrl !== url) {
     chrome.storage.session.remove([`lookup:${tabId}`, `shown:${tabId}`]);
@@ -630,7 +660,7 @@ const AUTO_SCRIPT = {
   id: 'detector',
   matches: ALL_SITES,
   excludeMatches: Whiskybase.OWN_PAGES,
-  js: ['src/detector.js', 'src/smws.js', 'src/content.js'],
+  js: ['src/detector.js', 'src/smws.js', 'src/sheets.js', 'src/content.js'],
   runAt: 'document_idle',
 };
 

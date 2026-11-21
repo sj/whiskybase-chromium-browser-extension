@@ -338,13 +338,62 @@ in local storage, so they last after the browser closes; at about 100 bytes
 each, the 10 MB that local storage allows is plenty. **Clear stored bottle
 data** on the welcome page removes them all (and with them the badges).
 
+## Google Sheets
+
+Many collectors keep their bottles in a spreadsheet. In Google Sheets, the
+bottle is in the cells the user selected (or copied) rather than on the page:
+`content.js` sees that it is on a spreadsheet and does none of its usual work
+there (Sheets draws its grid on a canvas, so the cells aren't in the page).
+
+- **Selected cells.** The name box (`#t-name-box`) says which cells are
+  selected: `B3`, `B3:F3`, `3:3` for a whole row. The content script fetches
+  their values from the spreadsheet's gviz endpoint
+  (`/spreadsheets/d/<id>/gviz/tq?tqx=out:csv&gid=…&range=…`), as the page's own
+  address, so with the user's own access to the sheet and no extra permission.
+  (The `export?format=csv` endpoint redirects to another host, which a content
+  script can't read.) The active cell's formula from the formula bar
+  (`#t-formula-bar-input`) comes along, for a `HYPERLINK()`.
+- **Copied cells.** Sheets fills in the clipboard as the `copy` event passes
+  the page, so a listener on the window reads the copied cells (tab-separated
+  text, and an HTML table that keeps the cells' links). A copy is reported
+  straight away, for the toolbar badge and a lookup, and stands for the
+  selection while the name box shows the same cells. This needs the content
+  script on the page before the copy: with automatic checking on, or after a
+  first click on the toolbar icon. Reading the clipboard afterwards instead
+  would need the `clipboardRead` permission, whose prompt says the extension
+  can read everything copied.
+- **Labels.** For cells in one row, the column headings in row 1 say what each
+  cell is; for cells in one column, the labels in column A.
+
+`src/sheets.js` turns the cells into a small page for the detector: the
+bottle's name as its heading (the distillery or brand, and the columns headed
+like a name), the labelled cells as a table of specifications, and a bare
+number given the unit of its column ("ABV" 46 is 46%, "Size" 70 is 70 cl).
+Columns about the collection rather than the bottle (price, date bought,
+notes, rating) are left out, so that a purchase date isn't read as a vintage.
+Cells in several rows and columns are several bottles: the popup asks for one.
+
+A Whiskybase link or ID (`WB233907`) in the cells settles it: the detection
+gets the ID (`whisky.wbId`), and the background fetches that bottle's page as
+the match (`lookupById`), without a search. Otherwise, the bottle is looked up
+whenever the detector finds anything whisky-like in the cells, not only at the
+90% confidence a page needs, since a spreadsheet has none of a shop's signs of
+a bottle on sale, and the user picked those cells. Each detection's address is
+the sheet's with the range (`#gid=0&range=B3:F3`), so that a lookup belongs to
+those cells; matches in a sheet aren't stored for lists of bottles.
+
+The gviz endpoint and the page's name box are Google's own, not a documented
+API, so they may change. A sheet whose owner turned off downloading and
+copying for viewers can't be read this way.
+
 ## Files
 
 | Path | Role |
 | ---- | ---- |
 | `manifest.json` | Manifest V3; `storage`, `activeTab`, `scripting` and `contextMenus` (the icon's and the page's right-click menu) permissions, access to www.whiskybase.com (pages) and static.whiskybase.com (photos), and optional access to all sites (for automatic checking) |
 | `src/detector.js` | Detection and extraction, no dependencies (also used by the tests) |
-| `src/content.js` | Runs the detector on the page; re-scans single-page-app navigations and late-rendered content; marks images that link to bottles matched before; adds distillery names to SMWS codes on smws.com |
+| `src/content.js` | Runs the detector on the page; re-scans single-page-app navigations and late-rendered content; marks images that link to bottles matched before; adds distillery names to SMWS codes on smws.com; in Google Sheets, reads the cells selected or copied instead |
+| `src/sheets.js` | Google Sheets: ranges, the cells' CSV, Whiskybase IDs in cells, and the cells as a page for the detector (no DOM; also used by the tests) |
 | `src/smws.js` | The Scotch Malt Whisky Society's codes and their distilleries, and finding them in text (no DOM; also used by the tests) |
 | `src/background.js` | Per-tab badge and tooltip; automatic Whiskybase lookup; registers the content script while automatic checking is on; the icon's and the page's right-click menu entries |
 | `src/whiskybase.js` | Whiskybase query, results parsing and matching (no DOM; also used by the tests) |

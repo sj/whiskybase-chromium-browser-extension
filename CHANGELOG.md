@@ -4,6 +4,7 @@ For each release, changes are listed below. When a release is published, the cha
 
 ## Under development (not released yet)
 
+- **Google Sheets**: select the cells of a bottle in your collection (a row, say) and click the extension's icon to see that bottle and its Whiskybase match. The column headings say what each cell is. With a Whiskybase link or ID (WB233907) in the cells, that bottle is shown straight away, without a search. Copying cells (Ctrl+C) works too, once the extension has been clicked on the sheet, or on every sheet with automatic checking on.
 - A welcome page opens when the extension is installed. It explains what the extension does and what to expect, and helps with two steps that make it visible: pinning its icon to the toolbar, and allowing it to check every page automatically. It is also the extension's options page (right-click the icon → Options), and the popup links to it ("Options & help").
 - The **Check every page automatically** setting moved from the popup to the welcome page: its button has a checkbox that shows whether it is on, and turns it off again. In its place, the popup shows a banner at the top while the extension doesn't check every page, and another while it isn't pinned. Both open the welcome page, where the step they're about flashes, and can be dismissed until the browser restarts, or until that step is undone (unpinning the icon, or turning automatic checking off).
 - The popup always has the same width, so it no longer changes size as it opens.

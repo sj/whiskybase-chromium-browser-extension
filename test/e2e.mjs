@@ -46,6 +46,17 @@ const WB_SEARCHES = {
   'Inchgower ': fixture('whiskybase/masterofmalt.com-inchgower-murray-mcdavid-whiskybase-search-results.html'),
   'Port Ellen ': fixture('whiskybase/whiskyauction.com-4838071-whiskybase-search-results.html'),
 };
+// A Google Sheet, and its cells by range (the gviz endpoint's CSV).
+const SHEET = 'https://docs.google.com/spreadsheets/d/e2e-sheet/edit#gid=0';
+PAGES[SHEET.split('#')[0]] = Buffer.from('<!doctype html><title>Collection - Google Sheets</title>' +
+  '<input id="t-name-box" value="A3:E3"><div id="t-formula-bar-input">Inchgower</div><canvas></canvas>');
+const SHEET_CELLS = {
+  'A1:E1': '"Distillery","Name","Bottler","ABV","Price paid"',
+  'A3:E3': '"Inchgower","Fruity & Sweet Madeira Finish Cask Craft","Murray McDavid","44.5","€ 60"',
+  'A4:E4': '"Inchgower","Madeira Finish","Murray McDavid","44.5","https://www.whiskybase.com/whiskies/whisky/233907/inchgower"',
+  'A5:E6': '"Ardbeg","10","","46",""\n"Lagavulin","16","","43",""',
+  'C1:C1': '"Bottler"',
+};
 const WB_BOTTLE = fixture('whiskybase/masterofmalt.com-inchgower-murray-mcdavid-whiskybase-bottle-page.html');
 // Photos (the lot's are laid out only with a size): any image will do.
 const PHOTO = readFileSync(join(root, 'icons', 'icon128.png'));
@@ -134,6 +145,11 @@ events.push(async (d) => {
   // A bottle's page is also fetched by the content script, from a list's link to it (with its query).
   const type = d.params.resourceType;
   const page = type === 'Document' ? PAGES[url] : (type === 'Fetch' || type === 'XHR') && (PAGES[url] || PAGES[url.split('?')[0]]);
+  const cells = url.startsWith('https://docs.google.com/spreadsheets/d/e2e-sheet/gviz/tq?') && SHEET_CELLS[new URL(url).searchParams.get('range')];
+  if (cells) {
+    return send('Fetch.fulfillRequest', { requestId: d.params.requestId, responseCode: 200,
+      responseHeaders: [{ name: 'content-type', value: 'text/csv; charset=utf-8' }], body: Buffer.from(cells).toString('base64') }, d.sessionId);
+  }
   const body = page ? page
     : query ? search && search[1]
     : url.startsWith('https://www.whiskybase.com/whiskies/') ? WB_BOTTLE
@@ -411,6 +427,55 @@ await check('a list with a match stored for its own address: one badge per photo
   // In a card, a long name is cut short (with an ellipsis) to fit.
   const width = await waitFor(`(() => { const h = document.querySelector('.card [data-bottle-lookup-smws]'); return h && h.getAttribute('data-bottle-lookup-smws') + ' ' + h.shadowRoot.querySelector('span span').style.maxWidth; })()`, smwsList.session);
   expect(width, '1.309 6em', 'note in a card');
+});
+
+// A Google Sheet: the page as far as the extension reads it (the name box and
+// the formula bar; the grid is a canvas), and the cells from its gviz endpoint.
+await check('Google Sheets: the cells selected are a bottle, looked up on Whiskybase', async () => {
+  const sheet = await openPage(SHEET);
+  const result = await waitFor(`chrome.tabs.sendMessage(${sheet.tabId}, { type: 'whisky:get' }).then((r) => r && r.source === 'sheets' && r)`, worker);
+  expect(result.status, 'whisky', 'detection');
+  expect(result.whisky.distillery, 'Inchgower', 'distillery');
+  expect(result.whisky.abv, 44.5, 'ABV, from the column headed ABV');
+  expect(result.url, `${SHEET.split('#')[0]}#gid=0&range=A3%3AE3`, 'address for the cells');
+  const lookup = await waitFor(`chrome.storage.session.get('lookup:${sheet.tabId}').then((r) => { const l = r['lookup:${sheet.tabId}']; return l && l.state !== 'searching' && l; })`, worker, 20000);
+  expect(lookup && lookup.state, 'match', 'lookup');
+  expect(lookup.match.id, '233907', 'match');
+  const stored = await evaluate(`chrome.storage.local.get(null).then((all) => Object.keys(all).filter((k) => k.includes('docs.google.com')))`, worker);
+  expect(stored.length, 0, 'nothing stored for the sheet as a page');
+
+  // A Whiskybase link in the cells: that bottle, without a search.
+  await evaluate(`document.getElementById('t-name-box').value = 'A4:E4'`, sheet.session);
+  const linked = await detection(sheet.tabId);
+  expect(linked.whisky.wbId, '233907', 'Whiskybase ID');
+  const byId = await waitFor(`chrome.storage.session.get('lookup:${sheet.tabId}').then((r) => { const l = r['lookup:${sheet.tabId}']; return l && l.byId && l.state !== 'searching' && l; })`, worker, 20000);
+  expect(byId && byId.state, 'match', 'lookup by ID');
+  expect(byId.match.text, 'Inchgower Madeira Finish MM', 'name from the bottle page');
+
+  // Several bottles.
+  await evaluate(`document.getElementById('t-name-box').value = 'A5:E6'`, sheet.session);
+  const several = await detection(sheet.tabId);
+  expect(several.status === 'none' && several.multiple, true, 'several bottles');
+
+  // Copied cells (Ctrl+C) come with their links, and are looked up straight away.
+  await evaluate(`(() => {
+    document.getElementById('t-name-box').value = 'C9';
+    const data = new DataTransfer();
+    data.setData('text/plain', 'Inchgower MM');
+    data.setData('text/html', '<google-sheets-html-origin><table><tr><td><a href="https://www.whiskybase.com/whiskies/whisky/233907/inchgower">Inchgower MM</a></td></tr></table>');
+    document.body.dispatchEvent(new ClipboardEvent('copy', { clipboardData: data, bubbles: true }));
+  })()`, sheet.session);
+  const copied = await waitFor(`chrome.storage.session.get('lookup:${sheet.tabId}').then((r) => { const l = r['lookup:${sheet.tabId}']; return l && l.pageUrl.endsWith('range=C9') && l.state === 'match' && l; })`, worker, 20000);
+  expect(copied && copied.match.id, '233907', 'copied cells looked up');
+  expect((await detection(sheet.tabId)).range, 'C9', 'the copy stands for the selection');
+
+  // The popup says where the bottle came from.
+  const popup = await openPage(await evaluate(`chrome.runtime.getURL('popup/popup.html')`, worker));
+  await waitFor(`document.readyState === 'complete'`, popup.session);
+  await evaluate(`chrome.tabs.query = async () => [{ id: ${sheet.tabId}, url: ${JSON.stringify(SHEET)} }]; scan(false)`, popup.session);
+  expect(await waitFor(`document.getElementById('parsed-title').textContent === 'Whisky information in the selected cells' && document.querySelector('.wb-id') && 'ok'`, popup.session), 'ok', 'popup');
+  expect(await evaluate(`document.querySelector('.wb-details p').textContent`, popup.session), 'The Whiskybase ID is in the selected cells, so there was nothing to search for.', 'match details');
+  await evaluate(`chrome.tabs.remove(${popup.tabId})`, worker);
 });
 
 console.log(failures ? `\n${failures} failed` : '\nAll browser tests passed');

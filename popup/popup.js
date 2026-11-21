@@ -43,13 +43,19 @@ function showStatus(cls, title, detail) {
 
 function render(result) {
   const { status, whisky, reasons } = result;
-  showStatus(status, STATUS_TEXT[status], `Confidence: ${Math.round(result.confidence * 100)}%`);
-  $('parsed-title').textContent = status === 'none' ? 'No whisky information detected' : 'Whisky information detected';
+  const sheet = result.source === 'sheets';
+  const statusText = sheet && status === 'none' ? 'No whisky bottle in the selected cells' : STATUS_TEXT[status];
+  showStatus(status, statusText, `Confidence: ${Math.round(result.confidence * 100)}%`);
+  $('parsed-title').textContent = sheet
+    ? status === 'none' ? 'No whisky information in the selected cells' : 'Whisky information in the selected cells'
+    : status === 'none' ? 'No whisky information detected' : 'Whisky information detected';
   // A detected bottle speaks for itself; otherwise the box asks for feedback (and, when
   // nothing was found, the heading already says so).
   $('status').hidden = status === 'whisky';
   const here = link(`${README_URL}#did-your-bottle-not-get-detected-on-a-page`, 'here');
-  if (status === 'none' && result.listing) {
+  if (sheet && status === 'none') {
+    $('status').replaceChildren(sheetHint(result));
+  } else if (status === 'none' && result.listing) {
     // Most likely the first page tried: a shop's or auction's list of bottles.
     $('status').replaceChildren(
       'This page seems to show multiple whiskies. Right-click on a particular bottle to identify it, or open a page for a specific bottle to see more information about that whisky.'
@@ -95,6 +101,17 @@ function render(result) {
   $('why').hidden = false;
 
   renderWhiskybase();
+}
+
+// In Google Sheets: what to select instead (content.js reads the selected cells).
+function sheetHint(result) {
+  if (result.error === 'nocells') {
+    return 'The selected cells could not be read from this spreadsheet. Copy them (Ctrl+C) instead, and click the extension’s icon again.';
+  }
+  if (result.multiple) {
+    return 'The selected cells seem to describe several bottles. Select the cells of one bottle (one row of your collection, say), or a cell with its Whiskybase link or ID.';
+  }
+  return 'Select the cells that describe one bottle (its distillery or name, age, strength and so on), or a cell with its Whiskybase link or ID, and click the extension’s icon again. Copying cells (Ctrl+C) works too.';
 }
 
 // --- Whiskybase lookup ------------------------------------------------------
@@ -181,19 +198,23 @@ function reasonList(reasons) {
 function matchDetails(lk) {
   const [best] = lk.candidates;
   const body = el('div', {});
-  body.append(
-    el(
-      'p',
-      {},
-      `Searched for “${lk.query}” (`,
-      link(lk.searchUrl, `${lk.total} ${lk.total === 1 ? 'result' : 'results'}`),
-      `${lk.cached ? ', cached' : ''}). Match `,
-      link(best.url, Whiskybase.displayId(best.id)),
-      ':'
-    ),
-    reasonList(best.reasons),
-    el('p', {}, `Accepted: scored ${best.score} points.`)
-  );
+  if (lk.byId) {
+    body.append(el('p', {}, 'The Whiskybase ID is in the selected cells, so there was nothing to search for.'));
+  } else {
+    body.append(
+      el(
+        'p',
+        {},
+        `Searched for “${lk.query}” (`,
+        link(lk.searchUrl, `${lk.total} ${lk.total === 1 ? 'result' : 'results'}`),
+        `${lk.cached ? ', cached' : ''}). Match `,
+        link(best.url, Whiskybase.displayId(best.id)),
+        ':'
+      ),
+      reasonList(best.reasons),
+      el('p', {}, `Accepted: scored ${best.score} points.`)
+    );
+  }
   if (lk.match.detailsNote) body.append(el('p', {}, lk.match.detailsNote));
   if (lk.match.photoNote) body.append(el('p', {}, lk.match.photoNote));
   if (lk.candidates.length > 1) {
@@ -264,7 +285,8 @@ function renderWhiskybase() {
   $('wb-foot').replaceChildren();
   // Not searched automatically, "Find on Whiskybase" takes its place until it has been tried;
   // after a failed search, "Search on Whiskybase" does.
-  const auto = r.status === 'whisky' && r.confidence >= 0.9;
+  // In Google Sheets, any whisky in the cells the user picked (as background.js).
+  const auto = r.source === 'sheets' ? r.status !== 'none' : r.status === 'whisky' && r.confidence >= 0.9;
   $('wb-run').hidden = lk
     ? lk.state === 'blocked' || lk.state === 'waiting' || (lk.state === 'error' && !!lk.query)
     : !auto;
@@ -409,7 +431,7 @@ async function detection(tabId, rescan) {
   } catch (e) {
     // Not loaded yet (or left over from before the extension was reloaded).
   }
-  await chrome.scripting.executeScript({ target: { tabId }, files: ['src/detector.js', 'src/smws.js', 'src/content.js'] });
+  await chrome.scripting.executeScript({ target: { tabId }, files: ['src/detector.js', 'src/smws.js', 'src/sheets.js', 'src/content.js'] });
   return ask();
 }
 
