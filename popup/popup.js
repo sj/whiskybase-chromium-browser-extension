@@ -603,7 +603,7 @@ async function showSheetConsent(url) {
   const mac = /mac/i.test(navigator.userAgentData?.platform || navigator.platform || '');
   $('sheet-how').textContent =
     `Select the cells of a bottle (a row, say), then press ${mac ? '⌘C' : 'Ctrl+C'} or click the extension’s icon. ` +
-    'The cells are analyzed locally, in your browser.';
+    'The cells are analyzed locally, in your browser. No data ever leaves your computer (apart from Whiskybase search queries).';
   return allowed;
 }
 

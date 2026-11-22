@@ -467,6 +467,7 @@ await check('Google Sheets: the cells selected are a bottle, looked up on Whisky
   await evaluate(`document.getElementById('t-name-box').value = 'A4:E4'`, sheet.session);
   const linked = await detection(sheet.tabId);
   expect(linked.whisky.wbId, '233907', 'Whiskybase ID');
+  expect(linked.reasons[0].points, 10, 'points for the Whiskybase ID');
   const byId = await waitFor(`chrome.storage.session.get('lookup:${sheet.tabId}').then((r) => { const l = r['lookup:${sheet.tabId}']; return l && l.byId && l.state !== 'searching' && l; })`, worker, 20000);
   expect(byId && byId.state, 'match', 'lookup by ID');
   expect(byId.match.text, 'Inchgower Madeira Finish MM', 'name from the bottle page');

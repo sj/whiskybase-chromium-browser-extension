@@ -593,11 +593,13 @@
       const d = globalThis.WhiskyDetector.detect(new DOMParser().parseFromString(a.html, 'text/html'), { url });
       const result = { ...base, status: d.status, confidence: d.confidence, score: d.score, whisky: d.whisky, reasons: d.reasons };
       if (a.wbId) {
-        // The sheet names the bottle on Whiskybase: nothing to guess.
+        // The sheet names the bottle on Whiskybase: nothing to guess. Its
+        // points are enough by themselves (the detector accepts 6).
         result.whisky = { ...d.whisky, wbId: a.wbId };
         result.status = 'whisky';
         result.confidence = 1;
-        result.reasons = [{ points: 0, text: `Whiskybase ID in the cells: WB${a.wbId}` }, ...d.reasons];
+        result.score = d.score + 10;
+        result.reasons = [{ points: 10, text: `Whiskybase ID in the cells: WB${a.wbId}` }, ...d.reasons];
       }
       return result;
     }
