@@ -128,7 +128,7 @@ summary {
   cursor: pointer;
 }
 .sheet-default {
-  white-space: nowrap; /* the question mark stays with it */
+  white-space: nowrap; /* on or off: the question mark stays with it */
 }
 .sheet-help {
   display: inline-flex;
