@@ -518,11 +518,11 @@ await check('Google Sheets: the cells selected are a bottle, looked up on Whisky
   await evaluate(`document.getElementById('sheet-disable').click()`, popup.session);
   expect(await waitFor(`chrome.storage.local.get('sheet:e2e-sheet').then((r) => r['sheet:e2e-sheet'] === false && 'off')`, worker), 'off', 'disabled for this sheet');
   expect((await detection(sheet.tabId)).error, 'notallowed', 'not read once disabled');
-  expect(await waitFor(`${shown('sheet-consent')} && !${shown('sheet-disable')} && !document.getElementById('sheet-enable').checked && document.getElementById('status').hidden && 'ok'`, popup.session), 'ok', 'popup offers the button again');
+  expect(await waitFor(`${shown('sheet-consent')} && !${shown('sheet-disable')} && !document.getElementById('sheet-enable').checked && document.getElementById('status').hidden && document.getElementById('parsed-title').textContent === 'Whisky information from Google Sheets' && 'ok'`, popup.session), 'ok', 'popup offers the button again');
+  expect(await evaluate(`marks.get(${sheet.tabId})`, worker), undefined, 'no dot once disabled');
   await evaluate(`document.getElementById('sheet-enable').click()`, popup.session);
   expect(await waitFor(`chrome.storage.local.get('sheet:e2e-sheet').then((r) => r['sheet:e2e-sheet'] === true && 'on')`, worker), 'on', 'enabled with the button');
   expect(await waitFor(`!${shown('sheet-consent')} && ${shown('sheet-disable')} && document.querySelector('.wb-id') && 'ok'`, popup.session), 'ok', 'popup reads the cells once enabled');
-  expect(await evaluate(`marks.get(${sheet.tabId})`, worker), undefined, 'no dot once chosen');
   await evaluate(`chrome.storage.local.remove('sheet:e2e-sheet')`, worker);
   await evaluate(`chrome.tabs.remove(${popup.tabId})`, worker);
 });

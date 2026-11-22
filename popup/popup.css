@@ -119,18 +119,16 @@ summary {
 }
 .sheet-consent {
   margin: 0 0 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
 }
 .sheet-consent p {
-  margin: 8px 0 0;
+  margin: 10px 0 0;
 }
 .sheet-consent p:first-child {
-  margin: 0 0 10px;
+  margin: 0;
 }
+/* As on the welcome page: a size smaller than the text above it. */
 .sheet-consent .fine-print {
-  font-size: 12px;
+  font-size: 11px;
   color: var(--muted);
 }
 /* The welcome page's button: a label around a checkbox that a click checks,

@@ -40,11 +40,12 @@
           <!-- Google Sheets only, until the user enables the analysis for this sheet. -->
           <section id="sheet-consent" class="sheet-consent" hidden>
             <p>
-              <label class="primary"><input type="checkbox" id="sheet-enable" /> Enable bottle analysis for this sheet</label>
+              If you're someone who manages their collection in Google Sheets: the extension can automatically analyze
+              data from this sheet based on the cells you've selected; just click the extension icon or press
+              <span id="sheet-copy-key">Ctrl+C</span>.
             </p>
             <p>
-              If you're someone who manages their collection in Google Sheets: the extension can automatically analyze
-              data from this sheet based on the cells you've selected; just click the extension icon.
+              <label class="primary"><input type="checkbox" id="sheet-enable" /> Enable bottle analysis for this sheet</label>
             </p>
             <p class="fine-print">
               The analysis happens locally, in your browser: the extension fetches data from selected cells directly

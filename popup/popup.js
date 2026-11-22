@@ -54,6 +54,7 @@ function render(result) {
   $('status').hidden = status === 'whisky';
   const here = link(`${README_URL}#did-your-bottle-not-get-detected-on-a-page`, 'here');
   if (sheet && result.error === 'notallowed') {
+    $('parsed-title').textContent = 'Whisky information from Google Sheets'; // the full width, with nothing beside it
     $('status').hidden = true; // the button above says it all
   } else if (sheet && status === 'none') {
     $('status').replaceChildren(sheetHint(result));
@@ -599,6 +600,7 @@ async function showSheetConsent(url) {
   const { allowed } = consentSheet ? SheetCells.sheetAllowed(await chrome.storage.local.get(key), consentSheet) : {};
   $('sheet-consent').hidden = !consentSheet || allowed;
   $('sheet-enable').checked = false;
+  $('sheet-copy-key').textContent = /mac/i.test(navigator.userAgentData?.platform || navigator.platform || '') ? '⌘C' : 'Ctrl+C';
   $('sheet-disable').hidden = !consentSheet || !allowed;
   return !!allowed;
 }
