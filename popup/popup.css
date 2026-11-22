@@ -113,6 +113,9 @@ summary {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+.sheet-cells {
+  margin: 6px 0 0;
+}
 
 
 #wb {

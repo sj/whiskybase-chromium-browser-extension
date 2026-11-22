@@ -85,6 +85,13 @@ function render(result) {
   }
   table.hidden = table.rows.length === 0;
 
+  // In Google Sheets: which cells were read, and where their labels came from.
+  const where = sheet && result.range && SheetCells.labelRange(result.range);
+  $('sheet-cells').textContent = !sheet || !result.range ? ''
+    : `Cells read from the sheet: ${result.range}` +
+      (where ? ` (${where.along === 'row' ? 'column headings' : 'row labels'}: ${where.range.replace(/^([A-Z]+\d+):\1$/, '$1')})` : '');
+  $('sheet-cells').hidden = !$('sheet-cells').textContent;
+
   const list = $('reasons');
   list.replaceChildren();
   for (const r of reasons) {

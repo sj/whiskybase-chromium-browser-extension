@@ -61,6 +61,9 @@ estimate, as on any shop's page.
   text: "Lagavulin", "16 years" and "43%" work, for instance. A bare number
   then has no unit, so 16 on its own isn't taken for an age.
 
+**Details of parsed data**, in the popup, says which cells were read (B34:G34,
+say) and where their headings or labels came from (B1:G1).
+
 ## A Whiskybase link or ID in the cells
 
 If the cells hold a link to a bottle on Whiskybase
