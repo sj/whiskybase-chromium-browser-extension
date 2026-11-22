@@ -9,7 +9,7 @@ estimate, as on any shop's page.
 
 The extension doesn't read your sheets until you say so. On a sheet it hasn't
 read before, its toolbar icon shows a green dot: click the icon and check
-**Analyze data from this Google Sheet to identify whisky information**. The
+**Analyze data from this Google Sheet to identify whisky**. The
 extension remembers that for the sheet. Unchecking the box stops it again.
 
 To let it read all your sheets, check **Automatically analyze data from all
