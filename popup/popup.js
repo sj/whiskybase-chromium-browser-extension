@@ -597,12 +597,14 @@ let consentSheet = null;
 async function showSheetConsent(url) {
   consentSheet = SheetCells.sheetInfo(url).id;
   const key = SheetCells.consentKey(consentSheet);
-  const { allowed } = SheetCells.sheetAllowed(await chrome.storage.local.get(['sheetsAuto', key]), consentSheet);
+  const stored = await chrome.storage.local.get(['sheetsAuto', key]);
+  const { allowed } = SheetCells.sheetAllowed(stored, consentSheet);
   $('sheet-allow').checked = allowed;
+  $('sheets-default').textContent = stored.sheetsAuto ? 'on' : 'off';
   const mac = /mac/i.test(navigator.userAgentData?.platform || navigator.platform || '');
   const how =
     `Select the cells of a bottle (a row, say), then press ${mac ? '⌘C' : 'Ctrl+C'} or click the extension’s icon. ` +
-    'The cells are analyzed locally, in your browser. No data ever leaves your computer (apart from Whiskybase search queries).';
+    'The cells are analyzed locally, in your browser. No data ever leaves your computer (apart from requests to Whiskybase).';
   // Spelled out until the sheet is checked; then in the question mark's tooltip.
   $('sheet-how').textContent = how;
   $('sheet-how').hidden = allowed;
@@ -610,6 +612,12 @@ async function showSheetConsent(url) {
   $('sheet-help').hidden = !allowed;
   return allowed;
 }
+
+// The default for all sheets is on the welcome page, whose setting flashes.
+$('sheets-default').addEventListener('click', (e) => {
+  e.preventDefault();
+  openWelcome('sheets-setting');
+});
 
 $('sheet-allow').addEventListener('change', async (e) => {
   if (!consentSheet) return;

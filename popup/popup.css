@@ -122,17 +122,18 @@ summary {
 .sheet-allow-row {
   display: flex;
   align-items: flex-start;
-  gap: 6px;
+  gap: 8px;
 }
 .sheet-consent label {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
   cursor: pointer;
+}
+.sheet-default {
+  white-space: nowrap; /* the question mark stays with it */
 }
 .sheet-help {
   display: inline-flex;
-  margin-top: 2px;
+  vertical-align: -2px;
+  margin-left: 2px;
   color: var(--muted);
   opacity: 0.7;
   cursor: help;
@@ -145,7 +146,8 @@ summary {
   opacity: 1;
 }
 .sheet-consent input {
-  margin: 2px 0 0;
+  flex: none;
+  margin: 4px 0 0; /* level with the first line of text */
 }
 .sheet-consent p {
   margin: 4px 0 0 21px;

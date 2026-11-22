@@ -14,8 +14,9 @@ extension remembers that for the sheet. Unchecking the box stops it again.
 
 To let it read all your sheets, check **Automatically analyze data from all
 Google Sheets to identify whisky information** on the extension's options page
-(right-click the icon → Options). The checkbox in the popup still turns it
-off for any one sheet.
+(right-click the icon → Options), or click **on** or **off** after
+"Default:" next to the popup's checkbox. The checkbox in the popup still
+turns it off for any one sheet.
 
 Either way, the analysis happens locally, in your browser (see Privacy below).
 
