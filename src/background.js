@@ -48,67 +48,147 @@ const pageUrls = new Map();
 let queue = Promise.resolve();
 let lastRequestAt = 0;
 
+// A detected bottle (✓, or ? for a possible one) is marked in the icon itself
+// rather than with a badge, which would cover the glass that fills while the
+// bottle is looked up (see Busy below). WB stays a badge.
+const marks = new Map(); // tabId → 'whisky' | 'possible'
+
 function setBadge(tabId, key, name) {
   const badge = BADGES[key] || BADGES.none;
   const title = key === 'none' ? badge.title : `${badge.title}: ${name}`;
-  chrome.action.setBadgeText({ tabId, text: badge.text });
+  const mark = MARK_COLORS[key] ? key : null;
+  chrome.action.setBadgeText({ tabId, text: mark ? '' : badge.text });
   chrome.action.setBadgeBackgroundColor({ tabId, color: badge.color });
   chrome.action.setTitle({ tabId, title: `Bottle lookup for Whiskybase – ${title}` });
+  if (mark) marks.set(tabId, mark);
+  else marks.delete(tabId);
+  if (!busyTabs.has(tabId)) showIcon(tabId);
 }
 
 // ---------------------------------------------------------------------------
-// Busy: while a tab's bottle is looked up on Whiskybase (and, in Google Sheets,
-// while the copied or selected cells are read), the glass in the toolbar icon
-// fills up, over and over. The badge stays as it is. Drawn here rather than
-// kept as images: the glass from icons/icon.svg, in its 128 units.
+// The toolbar icon, drawn here (on an OffscreenCanvas, from icons/icon.svg in
+// its 128 units) when it shows more than the plain icon: the mark for a
+// detected bottle, and the glass filling up, over and over, while a tab's
+// bottle is looked up on Whiskybase (and, in Google Sheets, while the copied
+// or selected cells are read).
+//
+// The mark's style is still to be chosen: `chrome.storage.local.set({
+// debugIconMark: 'small' | 'dot' | 'border' })` in this worker's DevTools
+// console switches between them.
 
 const ICON_PATHS = { 16: '/icons/icon16.png', 32: '/icons/icon32.png' };
 const GLASS = 'M46 16H82C80 26 78 34 81 44C90 58 96 70 94 82C92 92 84 96 78 97L77 102C83 103 88 105 88 109C88 112 86 113 84 113H44C42 113 40 112 40 109C40 105 45 103 51 102L50 97C44 96 36 92 34 82C32 70 38 58 47 44C50 34 48 26 46 16Z';
+const WHISKY = 'M42 64H86C90 72 90 80 88 84C85 90 78 92 70 92H58C50 92 43 90 40 84C38 80 38 72 42 64Z';
+const MARK_COLORS = { whisky: '#22c55e', possible: '#f59e0b' };
+const MARK_STYLES = ['small', 'dot', 'border'];
 const BUSY_LEVELS = [92, 88, 84, 80, 76, 72, 68, 64, 60, 56, 52, 52, 52, 52]; // the whisky's surface, empty to full and a moment full
 const BUSY_FRAME_MS = 110;
 const BUSY_MAX_MS = 60 * 1000; // in case the end is never heard of (the worker restarted, say)
-const busyTabs = new Map(); // tabId → { timer, until }
-let busyImages = null;
+const busyTabs = new Map(); // tabId → { timer, until, frame }
+const iconImages = new Map();
+let markStyle = 'small';
+chrome.storage.local.get('debugIconMark').then((r) => {
+  if (MARK_STYLES.includes(r.debugIconMark)) markStyle = r.debugIconMark;
+});
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local' || !changes.debugIconMark) return;
+  markStyle = MARK_STYLES.includes(changes.debugIconMark.newValue) ? changes.debugIconMark.newValue : 'small';
+  for (const tabId of marks.keys()) if (!busyTabs.has(tabId)) showIcon(tabId);
+});
 
-function busyFrames() {
-  if (busyImages) return busyImages;
+/** The icon at 16 and 32 pixels: the whisky up to `level` (null: as in the icon), with a mark for `mark` (or none). */
+function drawIcon(level, mark, style = markStyle) {
+  const key = `${level}|${mark}|${style}`;
+  if (iconImages.has(key)) return iconImages.get(key);
   const glass = new Path2D(GLASS);
   const inside = new Path2D(); // within the glass's walls
   inside.addPath(glass, new DOMMatrix().translate(64, 64).scale(0.9, 0.92).translate(-64, -64));
-  busyImages = BUSY_LEVELS.map((level) => {
-    const frame = {};
-    for (const size of [16, 32]) {
-      const ctx = new OffscreenCanvas(size, size).getContext('2d');
-      ctx.scale(size / 128, size / 128);
-      ctx.fillStyle = '#7a3e12';
+  const color = MARK_COLORS[mark];
+  const images = {};
+  for (const size of [16, 32]) {
+    const ctx = new OffscreenCanvas(size, size).getContext('2d');
+    ctx.scale(size / 128, size / 128);
+    ctx.fillStyle = '#7a3e12';
+    ctx.beginPath();
+    ctx.roundRect(4, 4, 120, 120, 26);
+    ctx.fill();
+    if (color && style === 'border') {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = size === 16 ? 16 : 12; // at least two pixels
       ctx.beginPath();
-      ctx.roundRect(4, 4, 120, 120, 26);
-      ctx.fill();
-      ctx.fillStyle = '#fff6e6';
-      ctx.fill(glass);
-      // The whisky, from the bottom of the bowl up to its surface.
+      ctx.roundRect(4 + ctx.lineWidth / 2, 4 + ctx.lineWidth / 2, 120 - ctx.lineWidth, 120 - ctx.lineWidth, 26 - ctx.lineWidth / 2);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#fff6e6';
+    ctx.fill(glass);
+    ctx.fillStyle = '#e39b2d';
+    if (level == null) {
+      ctx.fill(new Path2D(WHISKY));
+    } else {
+      // From the bottom of the bowl up to the whisky's surface.
       ctx.save();
       ctx.clip(inside);
-      ctx.fillStyle = '#e39b2d';
       ctx.fillRect(0, level, 128, 92 - level);
       ctx.restore();
-      frame[size] = ctx.getImageData(0, 0, size, size);
     }
-    return frame;
-  });
-  return busyImages;
+    if (color && style === 'small') {
+      // A small square in the bottom right corner, with the check.
+      ctx.fillStyle = color;
+      ctx.strokeStyle = '#7a3e12';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.roundRect(76, 76, 48, 48, 10);
+      ctx.fill();
+      ctx.stroke();
+      if (mark === 'whisky') {
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = size === 16 ? 10 : 8;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(88, 101);
+        ctx.lineTo(97, 110);
+        ctx.lineTo(112, 90);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 40px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('?', 100, 102);
+      }
+    }
+    if (color && style === 'dot') {
+      // A notification dot in the top right corner.
+      ctx.fillStyle = color;
+      ctx.strokeStyle = '#7a3e12';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(104, 24, 20, 0, 2 * Math.PI);
+      ctx.fill();
+      ctx.stroke();
+    }
+    images[size] = ctx.getImageData(0, 0, size, size);
+  }
+  iconImages.set(key, images);
+  return images;
+}
+
+/** The tab's icon: its mark, and the whisky up to `level` while busy. */
+function showIcon(tabId, level = null) {
+  const mark = marks.get(tabId) || null;
+  const icon = level == null && !mark ? { path: ICON_PATHS } : { imageData: drawIcon(level, mark) };
+  return chrome.action.setIcon({ tabId, ...icon }).catch(() => stopBusy(tabId)); // the tab may be gone
 }
 
 function startBusy(tabId) {
   if (!Number.isInteger(tabId)) return;
   const running = busyTabs.get(tabId);
   if (running) return void (running.until = Date.now() + BUSY_MAX_MS);
-  const entry = { until: Date.now() + BUSY_MAX_MS };
-  let frame = 0;
+  const entry = { until: Date.now() + BUSY_MAX_MS, frame: 0 };
   const tick = () => {
     if (Date.now() > entry.until) return stopBusy(tabId);
-    const frames = busyFrames();
-    chrome.action.setIcon({ tabId, imageData: frames[frame++ % frames.length] }).catch(() => stopBusy(tabId));
+    showIcon(tabId, BUSY_LEVELS[entry.frame++ % BUSY_LEVELS.length]);
   };
   entry.timer = setInterval(tick, BUSY_FRAME_MS);
   busyTabs.set(tabId, entry);
@@ -120,7 +200,7 @@ function stopBusy(tabId) {
   if (!entry) return;
   clearInterval(entry.timer);
   busyTabs.delete(tabId);
-  chrome.action.setIcon({ tabId, path: ICON_PATHS }).catch(() => {}); // the tab may be gone
+  showIcon(tabId);
 }
 
 // ---------------------------------------------------------------------------
@@ -718,6 +798,7 @@ chrome.tabs.onActivated.addListener(async ({ tabId }) => {
 
 chrome.tabs.onRemoved.addListener(async (tabId) => {
   stopBusy(tabId);
+  marks.delete(tabId);
   pageUrls.delete(tabId);
   pageUrls.delete(`${tabId}-card`);
   chrome.storage.session.remove([`lookup:${tabId}`, `lookup:${tabId}-card`, `detected:${tabId}`, `menu:${tabId}`]);

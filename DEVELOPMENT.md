@@ -170,7 +170,11 @@ checking on.
 - **Busy:** while a lookup is 'searching', the glass in the tab's toolbar icon
   fills up, over and over (`startBusy`/`stopBusy` in `background.js`; the
   frames are drawn on an `OffscreenCanvas` from the glass in `icons/icon.svg`).
-  The badge stays as it is. A minute at most, in case the end is never heard of.
+  A minute at most, in case the end is never heard of. So that the glass stays
+  in view, a detected bottle (✓, or ? for a possible one) is marked in the
+  drawn icon rather than with a badge. Its style is still being chosen:
+  `chrome.storage.local.set({ debugIconMark: 'small' })` in the worker's
+  DevTools console, or `'dot'` or `'border'`.
 - **Politeness:** results are cached per query for an hour, and requests are at
   least 3 seconds apart and one at a time.
 
