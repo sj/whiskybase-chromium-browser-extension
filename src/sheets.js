@@ -96,14 +96,13 @@
 
   /**
    * Whether the user lets the extension read this spreadsheet's cells: their
-   * choice for it in the popup (sheet:<id> in chrome.storage.local), else the
-   * setting for all sheets on the welcome page (sheetsAuto, off by default).
-   * `decided` says whether they chose for this one.
+   * choice for it in the popup (sheet:<id> in chrome.storage.local), off until
+   * they enable it. `decided` says whether they chose for this one.
    */
   const consentKey = (id) => `sheet:${id}`;
   function sheetAllowed(stored, id) {
     const own = (stored || {})[consentKey(id)];
-    return { allowed: own != null ? !!own : !!(stored || {}).sheetsAuto, decided: own != null };
+    return { allowed: !!own, decided: own != null };
   }
 
   /** The address of the cells as a web page, with their links (which the CSV leaves out). */

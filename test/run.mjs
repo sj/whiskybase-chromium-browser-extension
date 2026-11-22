@@ -195,11 +195,10 @@ check('SheetCells.parseCsv / parseTsv', () => {
   assert.deepEqual(SC.parseCsv('"x",""'), [['x', '']]);
   assert.deepEqual(SC.parseTsv('a\tb\r\nc\td\n'), [['a', 'b'], ['c', 'd']]);
 });
-check('SheetCells.sheetAllowed: the choice for the sheet, else the setting for all sheets', () => {
+check('SheetCells.sheetAllowed: off until enabled for the sheet', () => {
   assert.deepEqual(SC.sheetAllowed({}, 'a'), { allowed: false, decided: false }, 'off by default');
-  assert.deepEqual(SC.sheetAllowed({ sheetsAuto: true }, 'a'), { allowed: true, decided: false });
-  assert.deepEqual(SC.sheetAllowed({ sheetsAuto: true, 'sheet:a': false }, 'a'), { allowed: false, decided: true });
   assert.deepEqual(SC.sheetAllowed({ 'sheet:a': true }, 'a'), { allowed: true, decided: true });
+  assert.deepEqual(SC.sheetAllowed({ 'sheet:a': false }, 'a'), { allowed: false, decided: true }, 'disabled again');
   assert.deepEqual(SC.sheetAllowed({ 'sheet:b': true }, 'a'), { allowed: false, decided: false });
 });
 check('SheetCells.toCsv: the headings, or the labels, with the cells read', () => {

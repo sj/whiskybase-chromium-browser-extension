@@ -529,7 +529,7 @@
     async function consent() {
       const key = S.consentKey(S.sheetInfo(location.href).id);
       try {
-        return S.sheetAllowed(await chrome.storage.local.get(['sheetsAuto', key]), S.sheetInfo(location.href).id);
+        return S.sheetAllowed(await chrome.storage.local.get(key), S.sheetInfo(location.href).id);
       } catch (e) {
         return { allowed: false, decided: true }; // extension reloaded or removed
       }

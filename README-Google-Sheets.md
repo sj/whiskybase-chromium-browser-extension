@@ -7,18 +7,14 @@ estimate, as on any shop's page.
 
 ## Only the sheets you choose
 
-The extension doesn't read your sheets until you say so. On a sheet it hasn't
-read before, its toolbar icon shows a green dot: click the icon and check
-**Analyze data from this Google Sheet to identify whisky**. The
-extension remembers that for the sheet. Unchecking the box stops it again.
+The extension doesn't read your sheets until you say so, one sheet at a time.
+On a sheet it hasn't read before, its toolbar icon shows a green dot: click
+the icon, and then **Enable bottle analysis for this sheet**. The extension
+remembers that for the sheet, and reads the selected cells straight away.
+**Disable sheet analysis**, at the bottom of the popup, stops it again (the
+button then comes back, without the dot).
 
-To let it read all your sheets, check **Automatically analyze data from all
-Google Sheets to identify whisky information** on the extension's options page
-(right-click the icon → Options), or click **on** or **off** after
-"Default:" next to the popup's checkbox. The checkbox in the popup still
-turns it off for any one sheet.
-
-Either way, the analysis happens locally, in your browser (see Privacy below).
+The analysis happens locally, in your browser (see Privacy below).
 
 ## Two ways to use it
 
@@ -31,7 +27,7 @@ Either way, the analysis happens locally, in your browser (see Privacy below).
   shows how far it got (see below), and clicking it shows the bottle. Your
   copy is not changed: you can paste it as usual.
 
-  This needs the extension to be allowed to read the sheet (see above), and
+  This needs the analysis to be enabled for the sheet (see above), and
   to be running on it already: with
   automatic checking turned on (on the extension's options page), or after
   you have clicked its icon on that sheet once.
@@ -102,8 +98,9 @@ it.
 
 ## Privacy
 
-The extension only reads the sheets you let it (see above). The cells are fetched from the spreadsheet on docs.google.com, as the sheet
-itself would fetch them, with your own access to it: nothing is sent anywhere
+The extension only reads the sheets you enable it for (see above). The cells
+are fetched from the spreadsheet on docs.google.com, as the sheet itself would
+fetch them, with your own access to it: nothing is sent anywhere
 else. The search on Whiskybase contains only the search terms made from the
 bottle's details (distillery, name, age and so on), as on any other page.
 Bottles found in a sheet are not remembered for the badges on lists of

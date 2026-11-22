@@ -95,7 +95,7 @@ figure img {
   vertical-align: -0.2em;
 }
 
-/* The two steps, each saying whether it is done, and the Google Sheets setting. */
+/* The two steps: each says whether it is done. */
 .steps {
   list-style: none;
   padding: 0;

@@ -27,7 +27,7 @@ const BADGES = {
   match: { text: 'WB', color: '#1f5fa8', title: 'Found on Whiskybase' },
   whisky: { text: '✓', color: '#2e7d32', title: 'Whisky bottle detected' },
   possible: { text: '?', color: '#c77700', title: 'Possibly a whisky bottle' },
-  ask: { text: '', color: '#777777', title: 'Click to choose whether to analyze this Google Sheet' },
+  ask: { text: '', color: '#777777', title: 'Click to enable bottle analysis for this Google Sheet' },
   none: { text: '', color: '#777777', title: 'No whisky bottle detected' },
 };
 

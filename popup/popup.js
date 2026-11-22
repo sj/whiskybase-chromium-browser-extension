@@ -54,7 +54,7 @@ function render(result) {
   $('status').hidden = status === 'whisky';
   const here = link(`${README_URL}#did-your-bottle-not-get-detected-on-a-page`, 'here');
   if (sheet && result.error === 'notallowed') {
-    $('status').hidden = true; // the checkbox above says it all
+    $('status').hidden = true; // the button above says it all
   } else if (sheet && status === 'none') {
     $('status').replaceChildren(sheetHint(result));
   } else if (status === 'none' && result.listing) {
@@ -559,9 +559,8 @@ async function scan(rescan) {
     return;
   }
   // In Google Sheets, the selected cells are fetched from the spreadsheet first,
-  // if the user lets the extension read this sheet.
-  $('sheet-consent').hidden = !SheetCells.isSheet(tab.url || '');
-  if (!$('sheet-consent').hidden && (await showSheetConsent(tab.url))) {
+  // if the user has enabled the analysis for this sheet.
+  if (await showSheetConsent(tab.url || '')) {
     $('parsed-title').textContent = 'Whisky information from sheet';
     $('status').hidden = false;
     $('status').className = 'status status-loading';
@@ -587,43 +586,31 @@ async function scan(rescan) {
 }
 
 // --- Google Sheets ------------------------------------------------------------
-// The extension only reads the cells of the sheets the user lets it: checked
-// here for one sheet (sheet:<id>), or for all of them on the welcome page
-// (sheetsAuto). See sheets.js and content.js.
+// The extension only reads the cells of the sheets the user enables it for
+// (sheet:<id>): with the button here, which a link in the footer undoes. See
+// sheets.js and content.js.
 
 let consentSheet = null;
 
-/** Shows the checkbox for the sheet in the tab; whether the extension may read it. */
+/** Shows the button or the link for the sheet in the tab; whether the extension may read it. */
 async function showSheetConsent(url) {
-  consentSheet = SheetCells.sheetInfo(url).id;
-  const key = SheetCells.consentKey(consentSheet);
-  const stored = await chrome.storage.local.get(['sheetsAuto', key]);
-  const { allowed } = SheetCells.sheetAllowed(stored, consentSheet);
-  $('sheet-allow').checked = allowed;
-  $('sheets-default').textContent = stored.sheetsAuto ? 'on' : 'off';
-  const mac = /mac/i.test(navigator.userAgentData?.platform || navigator.platform || '');
-  const how =
-    `Select the cells of a bottle (a row, say), then press ${mac ? '⌘C' : 'Ctrl+C'} or click the extension’s icon. ` +
-    'The cells are analyzed locally, in your browser. No data ever leaves your computer (apart from requests to Whiskybase).';
-  // Spelled out until the sheet is checked; then in the question mark's tooltip.
-  $('sheet-how').textContent = how;
-  $('sheet-how').hidden = allowed;
-  $('sheet-help').title = $('sheet-help').ariaLabel = how;
-  $('sheet-help').hidden = !allowed;
-  return allowed;
+  consentSheet = SheetCells.isSheet(url) ? SheetCells.sheetInfo(url).id : null;
+  const key = consentSheet && SheetCells.consentKey(consentSheet);
+  const { allowed } = consentSheet ? SheetCells.sheetAllowed(await chrome.storage.local.get(key), consentSheet) : {};
+  $('sheet-consent').hidden = !consentSheet || allowed;
+  $('sheet-enable').checked = false;
+  $('sheet-disable').hidden = !consentSheet || !allowed;
+  return !!allowed;
 }
 
-// The default for all sheets is on the welcome page, whose setting flashes.
-$('sheets-default').addEventListener('click', (e) => {
-  e.preventDefault();
-  openWelcome('sheets-setting');
-});
-
-$('sheet-allow').addEventListener('change', async (e) => {
+async function setSheetAllowed(allowed) {
   if (!consentSheet) return;
-  await chrome.storage.local.set({ [SheetCells.consentKey(consentSheet)]: e.target.checked });
+  await chrome.storage.local.set({ [SheetCells.consentKey(consentSheet)]: allowed });
   scan(true);
-});
+}
+
+$('sheet-enable').addEventListener('change', () => setSheetAllowed(true));
+$('sheet-disable').addEventListener('click', () => setSheetAllowed(false));
 
 // --- Notices --------------------------------------------------------------------
 // The welcome page (settings-welcome/settings-welcome.js), also the options page, has the two steps

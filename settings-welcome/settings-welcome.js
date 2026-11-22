@@ -98,20 +98,6 @@ chrome.storage.onChanged.addListener((changes, area) => {
 chrome.permissions.onAdded.addListener(showAutoCheck);
 chrome.permissions.onRemoved.addListener(showAutoCheck);
 
-// --- Google Sheets --------------------------------------------------------------
-// Off by default: the extension then only reads the sheets the user checks in
-// the popup (sheet:<id>); sheetsAuto lets it read all of them, except those
-// unchecked there (sheets.js).
-
-async function showSheetsAuto() {
-  $('sheets-auto').checked = !!(await chrome.storage.local.get('sheetsAuto')).sheetsAuto;
-}
-$('sheets-auto').addEventListener('change', (e) => chrome.storage.local.set({ sheetsAuto: e.target.checked }));
-showSheetsAuto();
-chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'local' && changes.sheetsAuto) showSheetsAuto();
-});
-
 // --- Stored bottles -------------------------------------------------------------
 // The bottles matched before (known:<key>, see background.js), for the badges on
 // lists of bottles.

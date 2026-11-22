@@ -37,24 +37,20 @@
             <button id="rescan" type="button" title="Scan this page again">Re-scan</button>
           </header>
 
-          <!-- Google Sheets only: whether the extension may read this sheet's cells. -->
+          <!-- Google Sheets only, until the user enables the analysis for this sheet. -->
           <section id="sheet-consent" class="sheet-consent" hidden>
-            <div class="sheet-allow-row">
-              <input type="checkbox" id="sheet-allow" />
-              <span>
-                <label for="sheet-allow">Analyze data from this Google Sheet to identify whisky.</label>
-                Default: <span class="sheet-default"><a href="#" id="sheets-default" title="Change the default on the extension’s options page"></a>
-                <!-- Once checked, the help text below is this icon's tooltip instead. -->
-                <span id="sheet-help" class="sheet-help" tabindex="0" role="img" hidden>
-                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-                  <circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.2" />
-                  <path d="M6.2 6.3a1.9 1.9 0 1 1 2.6 1.8c-.5.2-.8.6-.8 1.1v.4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" />
-                  <circle cx="8" cy="11.6" r=".8" fill="currentColor" />
-                </svg>
-                </span></span>
-              </span>
-            </div>
-            <p id="sheet-how" class="muted"></p>
+            <p>
+              <label class="primary"><input type="checkbox" id="sheet-enable" /> Enable bottle analysis for this sheet</label>
+            </p>
+            <p>
+              If you're someone who manages their collection in Google Sheets: the extension can automatically analyze
+              data from this sheet based on the cells you've selected; just click the extension icon.
+            </p>
+            <p class="fine-print">
+              The analysis happens locally, in your browser: the extension fetches data from selected cells directly
+              from Google Sheets; your sheet's data isn't sent anywhere else. A Whiskybase lookup only happens when the
+              extension recognizes bottle information (like distillery and ABV) with sufficient confidence.
+            </p>
           </section>
 
           <section id="status" class="status status-loading">Scanning…</section>
@@ -88,6 +84,7 @@
 
     <footer class="foot">
       <span class="footer-links">
+        <button type="button" id="sheet-disable" class="link" title="Stop reading this sheet’s cells; you can enable it again here" hidden>Disable sheet analysis</button>
         <button type="button" id="welcome" class="link" title="What the extension does, how to get the most out of it (pinning its icon, checking every page), and its settings">Options &amp; help</button>
         <a class="about" href="https://github.com/sj/whiskybase-chromium-browser-extension" target="_blank" rel="noopener">About &amp; feedback</a>
       </span>
