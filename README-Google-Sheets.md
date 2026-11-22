@@ -24,9 +24,10 @@ estimate, as on any shop's page.
 
 - While the extension reads the cells and searches Whiskybase, the glass in
   its icon fills up, over and over.
-- A green tick (✓) means the cells describe a whisky bottle.
+- A green dot in the top right corner of the icon means the cells describe a
+  whisky bottle (an orange one: possibly a whisky bottle).
 - **WB** means the bottle was found on Whiskybase; click the icon to see it.
-  A green tick that stays means there was no confident match: the popup then
+  A green dot that stays means there was no confident match: the popup then
   lists the closest bottles on Whiskybase, and offers a search of your own.
 
 ## How the cells are read

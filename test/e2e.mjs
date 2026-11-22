@@ -470,7 +470,7 @@ await check('Google Sheets: the cells selected are a bottle, looked up on Whisky
   expect((await detection(sheet.tabId)).range, 'C9', 'the copy stands for the selection');
 
   // The busy glass in the toolbar icon, drawn in the worker.
-  expect(await evaluate(`['small', 'dot', 'border'].every((style) => { const i = drawIcon(60, 'whisky', style); return i[16].width === 16 && i[32].width === 32; })`, worker), true, 'icons drawn');
+  expect(await evaluate(`(() => { const i = drawIcon(60, 'whisky'); return i[16].width === 16 && i[32].width === 32; })()`, worker), true, 'icons drawn');
   expect(await evaluate(`marks.get(${sheet.tabId})`, worker), undefined, 'no mark next to WB');
   expect(await evaluate(`(async () => { startBusy(${sheet.tabId}); await new Promise((r) => setTimeout(r, 300)); const on = busyTabs.has(${sheet.tabId}); stopBusy(${sheet.tabId}); return on && !busyTabs.has(${sheet.tabId}); })()`, worker), true, 'busy on and off');
 
