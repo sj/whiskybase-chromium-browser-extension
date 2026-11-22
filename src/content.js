@@ -535,6 +535,28 @@
       return S.parseCsv(await res.text());
     }
 
+    // The cells' links (HYPERLINK, or Insert → Link), from the sheet as a web
+    // page; Google may pass them through google.com/url?q=.
+    async function fetchLinks(range) {
+      try {
+        const res = await fetch(S.htmlUrl(S.sheetInfo(location.href), range), { credentials: 'include' });
+        if (!res.ok) return '';
+        const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+        return [...doc.querySelectorAll('td a[href]')]
+          .map((a) => {
+            const href = a.getAttribute('href');
+            try {
+              return new URL(href, location.href).searchParams.get('q') || href;
+            } catch (e) {
+              return href;
+            }
+          })
+          .join('\n');
+      } catch (e) {
+        return '';
+      }
+    }
+
     async function labelsFor(range) {
       const where = S.labelRange(range);
       if (!where) return { labels: [], along: 'row' };
@@ -602,8 +624,8 @@
       if (!range) return report({ ...empty, error: 'noselection' });
       busy();
       try {
-        const [rows, labels] = await Promise.all([fetchRows(range), labelsFor(range)]);
-        return report(detectCells(range, rows, labels, formula()));
+        const [rows, labels, links] = await Promise.all([fetchRows(range), labelsFor(range), fetchLinks(range)]);
+        return report(detectCells(range, rows, labels, `${links}\n${formula()}`));
       } catch (e) {
         return report({ ...empty, error: 'nocells', detail: String(e.message || e) });
       }

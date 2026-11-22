@@ -94,6 +94,12 @@
     return `/spreadsheets/d/${info.id}/gviz/tq?${q}`;
   }
 
+  /** The address of the cells as a web page, with their links (which the CSV leaves out). */
+  function htmlUrl(info, range) {
+    const q = new URLSearchParams({ gid: info.gid, range });
+    return `/spreadsheets/d/${info.id}/htmlview/sheet?${q}`;
+  }
+
   /** Rows of cells from CSV (RFC 4180: quoted fields may hold commas, quotes and newlines). */
   function parseCsv(text) {
     const rows = [];
@@ -127,14 +133,19 @@
       .map((line) => line.split('\t'));
   }
 
-  const WB_URL_RE = /whiskybase\.com\/whiskies\/whisky\/(\d+)/gi;
-  const WB_ID_RE = /(?:^|[^\w/])WB\s?(\d{1,7})\b/gi;
+  const WB_URL_RE = /whiskybase\.com\/(?:whiskies\/)?whisky\/(\d+)/gi;
+  const WB_ID_RE = /(?:^|[^\w/])WB\s?(\d{1,7})\b(?![.,]\d)/gi; // not "WB 87.5", a rating
 
-  /** The Whiskybase IDs in a text (links and "WB233907"), without duplicates. */
+  /**
+   * The Whiskybase IDs in a text, without duplicates: those of links to
+   * bottles on Whiskybase if there are any (a link is the surest), else those
+   * written as "WB233907".
+   */
   function whiskybaseIds(text) {
-    const s = String(text || '');
-    const ids = [...s.matchAll(WB_URL_RE), ...s.matchAll(WB_ID_RE)].map((m) => m[1].replace(/^0+/, ''));
-    return [...new Set(ids.filter(Boolean))];
+    const s = String(text || '').replace(/%2F/gi, '/'); // links passed on encoded, as by google.com/url?q=
+    const ids = (re) => [...new Set([...s.matchAll(re)].map((m) => m[1].replace(/^0+/, '')).filter(Boolean))];
+    const linked = ids(WB_URL_RE);
+    return linked.length ? linked : ids(WB_ID_RE);
   }
 
   // Labels for the fields the detector reads from a spec table, and what a bare
@@ -175,19 +186,22 @@
    * the two; `extra` more text the cells hold (links, a formula).
    *
    * Returns { cells, wbId, multiple, html }: the non-empty cells (label and
-   * text), the Whiskybase ID they hold if there is exactly one, whether they
+   * text), the Whiskybase ID they name (see above), whether they
    * describe several bottles, and the page for the detector (null for several
    * bottles).
    */
   function analyse({ rows, labels = [], along = 'row', extra = '' }) {
+    // Every cell for a Whiskybase link, however wide the row.
+    const ids = whiskybaseIds([...(rows || []).flat(), extra].join('\n'));
     rows = (rows || []).slice(0, MAX_ROWS).map((r) => r.slice(0, MAX_COLS).map(clean));
     const filled = rows.filter((r) => r.some(Boolean));
-    const ids = whiskybaseIds([...rows.flat(), extra].join('\n'));
-    const wbId = ids.length === 1 ? ids[0] : null;
 
-    // One bottle: the cells of one row, or of one column.
+    // One bottle: the cells of one row, or of one column. A Whiskybase link in
+    // them settles which bottle, whatever the other cells say (the first link,
+    // if there are more); cells of several bottles only when they hold one.
     const oneColumn = rows.length > 1 && rows.every((r) => r.length <= 1);
     const multiple = filled.length > 1 && !oneColumn;
+    const wbId = (multiple ? ids.length === 1 && ids[0] : ids[0]) || null;
     const values = oneColumn ? rows.map((r) => r[0] || '') : filled[0] || [];
     const useLabels = labels.length && along === (oneColumn ? 'column' : 'row');
     const cells = values
@@ -220,7 +234,7 @@
     return { cells, wbId, multiple: false, html };
   }
 
-  const api = { isSheet, sheetInfo, parseRange, labelRange, csvUrl, parseCsv, parseTsv, whiskybaseIds, analyse, colLetters };
+  const api = { isSheet, sheetInfo, parseRange, labelRange, csvUrl, htmlUrl, parseCsv, parseTsv, whiskybaseIds, analyse, colLetters };
   root.SheetCells = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

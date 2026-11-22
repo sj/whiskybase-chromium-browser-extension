@@ -56,6 +56,15 @@ const SHEET_CELLS = {
   'A4:E4': '"Inchgower","Madeira Finish","Murray McDavid","44.5","https://www.whiskybase.com/whiskies/whisky/233907/inchgower"',
   'A5:E6': '"Ardbeg","10","","46",""\n"Lagavulin","16","","43",""',
   'C1:C1': '"Bottler"',
+  // Whole rows: one with its Whiskybase link as text, beside a rating that
+  // reads like a WB ID; one whose name links to Whiskybase (the link is only
+  // in the sheet as a web page, SHEET_HTML).
+  '1:1': '"Distillery","Name","Bottler","ABV","Price paid","WB rating","Link",""',
+  '7:7': '"Inchgower","Madeira Finish","Murray McDavid","46","€ 60","WB 87.5","https://www.whiskybase.com/whiskies/whisky/233907/inchgower",""',
+  '8:8': '"Inchgower","Madeira Finish","Murray McDavid","46","","","",""',
+};
+const SHEET_HTML = {
+  '8:8': '<table><tr><th>8</th><td>Inchgower</td><td><a target="_blank" rel="noreferrer" href="https://www.google.com/url?q=https://www.whiskybase.com/whiskies/whisky/233907/inchgower&amp;sa=D&amp;source=editors">Madeira Finish</a></td></tr></table>',
 };
 const WB_BOTTLE = fixture('whiskybase/masterofmalt.com-inchgower-murray-mcdavid-whiskybase-bottle-page.html');
 // Photos (the lot's are laid out only with a size): any image will do.
@@ -146,6 +155,11 @@ events.push(async (d) => {
   const type = d.params.resourceType;
   const page = type === 'Document' ? PAGES[url] : (type === 'Fetch' || type === 'XHR') && (PAGES[url] || PAGES[url.split('?')[0]]);
   const cells = url.startsWith('https://docs.google.com/spreadsheets/d/e2e-sheet/gviz/tq?') && SHEET_CELLS[new URL(url).searchParams.get('range')];
+  const html = url.startsWith('https://docs.google.com/spreadsheets/d/e2e-sheet/htmlview/sheet?') && (SHEET_HTML[new URL(url).searchParams.get('range')] || '<table></table>');
+  if (html) {
+    return send('Fetch.fulfillRequest', { requestId: d.params.requestId, responseCode: 200,
+      responseHeaders: [{ name: 'content-type', value: 'text/html; charset=utf-8' }], body: Buffer.from(html).toString('base64') }, d.sessionId);
+  }
   if (cells) {
     return send('Fetch.fulfillRequest', { requestId: d.params.requestId, responseCode: 200,
       responseHeaders: [{ name: 'content-type', value: 'text/csv; charset=utf-8' }], body: Buffer.from(cells).toString('base64') }, d.sessionId);
@@ -451,6 +465,12 @@ await check('Google Sheets: the cells selected are a bottle, looked up on Whisky
   const byId = await waitFor(`chrome.storage.session.get('lookup:${sheet.tabId}').then((r) => { const l = r['lookup:${sheet.tabId}']; return l && l.byId && l.state !== 'searching' && l; })`, worker, 20000);
   expect(byId && byId.state, 'match', 'lookup by ID');
   expect(byId.match.text, 'Inchgower Madeira Finish MM', 'name from the bottle page');
+
+  // A whole row: its Whiskybase link settles it, as text or as a link on a cell.
+  for (const row of ['7:7', '8:8']) {
+    await evaluate(`document.getElementById('t-name-box').value = '${row}'`, sheet.session);
+    expect((await detection(sheet.tabId)).whisky.wbId, '233907', `Whiskybase ID in row ${row}`);
+  }
 
   // Several bottles.
   await evaluate(`document.getElementById('t-name-box').value = 'A5:E6'`, sheet.session);

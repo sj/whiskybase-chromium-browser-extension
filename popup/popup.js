@@ -47,7 +47,7 @@ function render(result) {
   const statusText = sheet && status === 'none' ? 'No whisky bottle in the selected cells' : STATUS_TEXT[status];
   showStatus(status, statusText, `Confidence: ${Math.round(result.confidence * 100)}%`);
   $('parsed-title').textContent = sheet
-    ? status === 'none' ? 'No whisky information in the selected cells' : 'Whisky information from sheet'
+    ? status === 'none' && !result.multiple ? 'No whisky information in the selected cells' : 'Whisky information from sheet'
     : status === 'none' ? 'No whisky information detected' : 'Whisky information detected';
   // A detected bottle speaks for itself; otherwise the box asks for feedback (and, when
   // nothing was found, the heading already says so).

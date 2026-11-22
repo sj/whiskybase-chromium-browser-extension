@@ -358,8 +358,11 @@ there (Sheets draws its grid on a canvas, so the cells aren't in the page).
   (`/spreadsheets/d/<id>/gviz/tq?tqx=out:csv&gid=…&range=…`), as the page's own
   address, so with the user's own access to the sheet and no extra permission.
   (The `export?format=csv` endpoint redirects to another host, which a content
-  script can't read.) The active cell's formula from the formula bar
-  (`#t-formula-bar-input`) comes along, for a `HYPERLINK()`.
+  script can't read.) The CSV has the cells' text only: their links
+  (`HYPERLINK()`, or Insert → Link) come from the same cells as a web page
+  (`/spreadsheets/d/<id>/htmlview/sheet?gid=…&range=…`, links passed through
+  `google.com/url?q=`), and the active cell's formula from the formula bar
+  (`#t-formula-bar-input`) comes along too.
 - **Copied cells.** Sheets fills in the clipboard as the `copy` event passes
   the page, so a listener on the window reads the copied cells (tab-separated
   text, and an HTML table that keeps the cells' links). A copy is reported
@@ -380,7 +383,9 @@ Columns about the collection rather than the bottle (price, date bought,
 notes, rating) are left out, so that a purchase date isn't read as a vintage.
 Cells in several rows and columns are several bottles: the popup asks for one.
 
-A Whiskybase link or ID (`WB233907`) in the cells settles it: the detection
+A Whiskybase link or ID (`WB233907`) in the cells settles it, whatever the
+other cells say (links before IDs; in one row, the first link; every cell is
+searched for one, beyond the 52 columns read otherwise): the detection
 gets the ID (`whisky.wbId`), and the background fetches that bottle's page as
 the match (`lookupById`), without a search. Otherwise, the bottle is looked up
 whenever the detector finds anything whisky-like in the cells, not only at the

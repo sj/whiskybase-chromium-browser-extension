@@ -69,15 +69,18 @@ say) and where their headings or labels came from (B1:G1).
 If the cells hold a link to a bottle on Whiskybase
 (`https://www.whiskybase.com/whiskies/whisky/233907/…`), or its ID
 (`WB233907`), the extension shows that bottle straight away, without a
-search. The link may be the cell's text, a link on the cell (Insert → Link),
-or a `HYPERLINK()` formula. A link on a cell is only picked up when you copy
-the cells; clicking the icon sees the cell's text and `HYPERLINK()` formulas.
+search, whatever the other cells say. The link may be the cell's text, a
+link on the cell (Insert → Link), or a `HYPERLINK()` formula, anywhere in the
+selected cells (a whole row, say). A link counts before an ID; if one row
+links to several bottles, the first link counts. "WB 87.5" is taken for a
+rating, not an ID.
 
 ## One bottle at a time
 
 Cells in several rows (and several columns) describe several bottles. The
-popup then asks you to select the cells of one bottle, unless the cells hold
-exactly one Whiskybase link or ID, which settles it.
+popup then asks you to select the cells of one bottle, unless the cells link
+to exactly one bottle on Whiskybase (or hold exactly one ID), which settles
+it.
 
 ## Privacy
 

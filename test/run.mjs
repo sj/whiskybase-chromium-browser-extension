@@ -199,6 +199,9 @@ check('SheetCells.whiskybaseIds: links and WB IDs, once each', () => {
   assert.deepEqual(SC.whiskybaseIds('https://www.whiskybase.com/whiskies/whisky/233907/inchgower and WB233907'), ['233907']);
   assert.deepEqual(SC.whiskybaseIds('WB 1290, wb12'), ['1290', '12']);
   assert.deepEqual(SC.whiskybaseIds('SWB123 and https://example.com/WB99'), []);
+  assert.deepEqual(SC.whiskybaseIds('WB 87.5 and WB 88,2'), [], 'ratings');
+  assert.deepEqual(SC.whiskybaseIds('WB12 https://www.whiskybase.com/whiskies/whisky/1290/x'), ['1290'], 'a link before an ID');
+  assert.deepEqual(SC.whiskybaseIds('https://www.google.com/url?q=https%3A%2F%2Fwww.whiskybase.com%2Fwhiskies%2Fwhisky%2F42'), ['42'], 'encoded');
 });
 check('SheetCells.analyse: a row with headings as a page for the detector', () => {
   const a = SC.analyse({
@@ -225,6 +228,11 @@ check('SheetCells.analyse: several bottles, unless one Whiskybase ID names the b
   assert.equal(linked.wbId, '1290');
   assert.doesNotMatch(linked.html, /whiskybase\.com/, 'links say nothing to the detector');
   assert.equal(SC.analyse({ rows: [['Ardbeg']], extra: '=HYPERLINK("https://www.whiskybase.com/whiskies/whisky/42", "x")' }).wbId, '42');
+  const two = ['https://www.whiskybase.com/whiskies/whisky/1/a', 'https://www.whiskybase.com/whiskies/whisky/2/b'];
+  assert.equal(SC.analyse({ rows: [['Ardbeg', ...two]] }).wbId, '1', 'one row: its first link');
+  assert.equal(SC.analyse({ rows: [['Ardbeg', two[0]], ['Lagavulin', two[1]]] }).multiple, true, 'several rows, several links');
+  const wide = [...Array(60).fill(''), two[1]];
+  assert.equal(SC.analyse({ rows: [wide] }).wbId, '2', 'a link beyond the columns read');
 });
 
 // ---------------------------------------------------------------------------
