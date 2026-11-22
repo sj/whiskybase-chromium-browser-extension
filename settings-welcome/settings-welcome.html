@@ -64,6 +64,24 @@
               toolbar, one click away on any page.
             </p>
           </li>
+
+          <!-- Not a step: a setting, off by default. The popup's Default link flashes it (focus-step). -->
+          <li id="sheets-setting" class="step">
+            <div class="step-head">
+              <h3>Google Sheets</h3>
+            </div>
+            <p class="actions">
+              <label class="setting">
+                <input type="checkbox" id="sheets-auto" /> Automatically analyze data from all Google Sheets to identify whisky information
+              </label>
+            </p>
+            <p class="fine-print">
+              The analysis happens locally, in your browser: the extension reads the cells from Google Sheets, with your
+              own access to the sheet, and your sheet's data isn't sent anywhere else. Only when it recognizes a bottle does
+              it search Whiskybase for it, with just that bottle's details (such as its distillery, name and age). The
+              checkbox in the popup still turns it off for any one sheet.
+            </p>
+          </li>
         </ol>
       </section>
 
@@ -86,29 +104,6 @@
           <img src="example.jpg" width="960" height="600"
             alt="A shop's bottle page with the extension open: the details found on the page next to the Whiskybase match, with rating and price estimate, and the rating badge on the bottle's photo." />
         </figure>
-      </section>
-
-      <section id="sheets">
-        <h2>Google Sheets</h2>
-        <p>
-          Keep your collection in Google Sheets? Select the cells of a bottle (a row, say), then copy them or click the
-          extension's icon: the extension reads those cells and finds the bottle on Whiskybase. It only looks at the
-          sheets you choose, with the checkbox in the extension's popup on each sheet, or at all of them:
-        </p>
-        <!-- A box like the steps', so that the popup's Default link can flash it (focus-step). -->
-        <div id="sheets-setting" class="step">
-          <p>
-            <label class="setting">
-              <input type="checkbox" id="sheets-auto" /> Automatically analyze data from all Google Sheets to identify whisky information
-            </label>
-          </p>
-          <p class="fine-print">
-            The analysis happens locally, in your browser: the extension reads the cells from Google Sheets, with your
-            own access to the sheet, and your sheet's data isn't sent anywhere else. Only when it recognizes a bottle does
-            it search Whiskybase for it, with just that bottle's details (such as its distillery, name and age). The
-            checkbox in the popup still turns it off for any one sheet.
-          </p>
-        </div>
       </section>
 
       <section>
