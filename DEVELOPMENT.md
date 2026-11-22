@@ -167,6 +167,10 @@ checking on.
   bottle picture takes its place, and **Details of Whiskybase match** says why;
   without a price, the row says N/A.
 - **Badge:** **WB** (blue) when a match is found.
+- **Busy:** while a lookup is 'searching', the glass in the tab's toolbar icon
+  fills up, over and over (`startBusy`/`stopBusy` in `background.js`; the
+  frames are drawn on an `OffscreenCanvas` from the glass in `icons/icon.svg`).
+  The badge stays as it is. A minute at most, in case the end is never heard of.
 - **Politeness:** results are cached per query for an hour, and requests are at
   least 3 seconds apart and one at a time.
 
@@ -381,6 +385,12 @@ whenever the detector finds anything whisky-like in the cells, not only at the
 a bottle on sale, and the user picked those cells. Each detection's address is
 the sheet's with the range (`#gid=0&range=B3:F3`), so that a lookup belongs to
 those cells; matches in a sheet aren't stored for lists of bottles.
+
+While the cells are read (a copy, or the popup asking for the selection),
+the content script sends `whisky:busy`, so that the glass in the toolbar icon
+fills from the start; `busy: false` when the cells turn out to be the ones
+reported last, so that no detection follows. What users see is in
+[README-Google-Sheets.md](README-Google-Sheets.md).
 
 The gviz endpoint and the page's name box are Google's own, not a documented
 API, so they may change. A sheet whose owner turned off downloading and

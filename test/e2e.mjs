@@ -469,11 +469,15 @@ await check('Google Sheets: the cells selected are a bottle, looked up on Whisky
   expect(copied && copied.match.id, '233907', 'copied cells looked up');
   expect((await detection(sheet.tabId)).range, 'C9', 'the copy stands for the selection');
 
+  // The busy glass in the toolbar icon, drawn in the worker.
+  expect(await evaluate(`(() => { const f = busyFrames(); return f.length > 1 && f[0][16].width === 16 && f[0][32].width === 32; })()`, worker), true, 'busy frames');
+  expect(await evaluate(`(async () => { startBusy(${sheet.tabId}); await new Promise((r) => setTimeout(r, 300)); const on = busyTabs.has(${sheet.tabId}); stopBusy(${sheet.tabId}); return on && !busyTabs.has(${sheet.tabId}); })()`, worker), true, 'busy on and off');
+
   // The popup says where the bottle came from.
   const popup = await openPage(await evaluate(`chrome.runtime.getURL('popup/popup.html')`, worker));
   await waitFor(`document.readyState === 'complete'`, popup.session);
   await evaluate(`chrome.tabs.query = async () => [{ id: ${sheet.tabId}, url: ${JSON.stringify(SHEET)} }]; scan(false)`, popup.session);
-  expect(await waitFor(`document.getElementById('parsed-title').textContent === 'Whisky information in the selected cells' && document.querySelector('.wb-id') && 'ok'`, popup.session), 'ok', 'popup');
+  expect(await waitFor(`document.getElementById('parsed-title').textContent === 'Whisky information from sheet' && document.querySelector('.wb-id') && 'ok'`, popup.session), 'ok', 'popup');
   expect(await evaluate(`document.querySelector('.wb-details p').textContent`, popup.session), 'The Whiskybase ID is in the selected cells, so there was nothing to search for.', 'match details');
   await evaluate(`chrome.tabs.remove(${popup.tabId})`, worker);
 });

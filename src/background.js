@@ -57,6 +57,73 @@ function setBadge(tabId, key, name) {
 }
 
 // ---------------------------------------------------------------------------
+// Busy: while a tab's bottle is looked up on Whiskybase (and, in Google Sheets,
+// while the copied or selected cells are read), the glass in the toolbar icon
+// fills up, over and over. The badge stays as it is. Drawn here rather than
+// kept as images: the glass from icons/icon.svg, in its 128 units.
+
+const ICON_PATHS = { 16: '/icons/icon16.png', 32: '/icons/icon32.png' };
+const GLASS = 'M46 16H82C80 26 78 34 81 44C90 58 96 70 94 82C92 92 84 96 78 97L77 102C83 103 88 105 88 109C88 112 86 113 84 113H44C42 113 40 112 40 109C40 105 45 103 51 102L50 97C44 96 36 92 34 82C32 70 38 58 47 44C50 34 48 26 46 16Z';
+const BUSY_LEVELS = [92, 88, 84, 80, 76, 72, 68, 64, 60, 56, 52, 52, 52, 52]; // the whisky's surface, empty to full and a moment full
+const BUSY_FRAME_MS = 110;
+const BUSY_MAX_MS = 60 * 1000; // in case the end is never heard of (the worker restarted, say)
+const busyTabs = new Map(); // tabId → { timer, until }
+let busyImages = null;
+
+function busyFrames() {
+  if (busyImages) return busyImages;
+  const glass = new Path2D(GLASS);
+  const inside = new Path2D(); // within the glass's walls
+  inside.addPath(glass, new DOMMatrix().translate(64, 64).scale(0.9, 0.92).translate(-64, -64));
+  busyImages = BUSY_LEVELS.map((level) => {
+    const frame = {};
+    for (const size of [16, 32]) {
+      const ctx = new OffscreenCanvas(size, size).getContext('2d');
+      ctx.scale(size / 128, size / 128);
+      ctx.fillStyle = '#7a3e12';
+      ctx.beginPath();
+      ctx.roundRect(4, 4, 120, 120, 26);
+      ctx.fill();
+      ctx.fillStyle = '#fff6e6';
+      ctx.fill(glass);
+      // The whisky, from the bottom of the bowl up to its surface.
+      ctx.save();
+      ctx.clip(inside);
+      ctx.fillStyle = '#e39b2d';
+      ctx.fillRect(0, level, 128, 92 - level);
+      ctx.restore();
+      frame[size] = ctx.getImageData(0, 0, size, size);
+    }
+    return frame;
+  });
+  return busyImages;
+}
+
+function startBusy(tabId) {
+  if (!Number.isInteger(tabId)) return;
+  const running = busyTabs.get(tabId);
+  if (running) return void (running.until = Date.now() + BUSY_MAX_MS);
+  const entry = { until: Date.now() + BUSY_MAX_MS };
+  let frame = 0;
+  const tick = () => {
+    if (Date.now() > entry.until) return stopBusy(tabId);
+    const frames = busyFrames();
+    chrome.action.setIcon({ tabId, imageData: frames[frame++ % frames.length] }).catch(() => stopBusy(tabId));
+  };
+  entry.timer = setInterval(tick, BUSY_FRAME_MS);
+  busyTabs.set(tabId, entry);
+  tick();
+}
+
+function stopBusy(tabId) {
+  const entry = busyTabs.get(tabId);
+  if (!entry) return;
+  clearInterval(entry.timer);
+  busyTabs.delete(tabId);
+  chrome.action.setIcon({ tabId, path: ICON_PATHS }).catch(() => {}); // the tab may be gone
+}
+
+// ---------------------------------------------------------------------------
 // Whiskybase search: cached, throttled, one request at a time
 
 const SLOW_LOAD_MS = 5000; // how long debugSimulateSlowDataLoads holds back the bottle details
@@ -199,6 +266,7 @@ const brief = (r) =>
 const tabOf = (slot) => Number.parseInt(slot, 10);
 
 async function setLookup(tabId, lookup) {
+  if (Number.isInteger(tabId)) (lookup.state === 'searching' ? startBusy : stopBusy)(tabId);
   await chrome.storage.session.set({ [`lookup:${tabId}`]: lookup });
   if (lookup.state === 'match') refreshPageMenu();
 }
@@ -600,6 +668,18 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return void storeDetected(sender.tab.id, msg.result);
   }
 
+  // In Google Sheets: reading the copied or selected cells (busy: false when
+  // they turn out to be the cells reported last, so no detection follows).
+  if (msg.type === 'whisky:busy' && sender.tab && sender.frameId === 0) {
+    const tabId = sender.tab.id;
+    if (msg.busy) return void startBusy(tabId);
+    chrome.storage.session.get(`lookup:${tabId}`).then((r) => {
+      const lk = r[`lookup:${tabId}`];
+      if (!lk || lk.state !== 'searching') stopBusy(tabId);
+    });
+    return;
+  }
+
   if (msg.type !== 'whisky:detection' || !sender.tab || sender.frameId !== 0) return;
   const tabId = sender.tab.id;
   const { status, whisky, url } = msg.result;
@@ -611,8 +691,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   pageUrls.set(tabId, url);
   if (autoLookup(msg.result)) {
     lookup(tabId, url, whisky);
-  } else if (previousUrl !== url) {
-    chrome.storage.session.remove([`lookup:${tabId}`, `shown:${tabId}`]);
+  } else {
+    stopBusy(tabId);
+    if (previousUrl !== url) chrome.storage.session.remove([`lookup:${tabId}`, `shown:${tabId}`]);
   }
 });
 
@@ -636,6 +717,7 @@ chrome.tabs.onActivated.addListener(async ({ tabId }) => {
 });
 
 chrome.tabs.onRemoved.addListener(async (tabId) => {
+  stopBusy(tabId);
   pageUrls.delete(tabId);
   pageUrls.delete(`${tabId}-card`);
   chrome.storage.session.remove([`lookup:${tabId}`, `lookup:${tabId}-card`, `detected:${tabId}`, `menu:${tabId}`]);

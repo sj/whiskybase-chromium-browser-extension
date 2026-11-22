@@ -1,0 +1,94 @@
+# Bottle lookup for Whiskybase in Google Sheets
+
+Many collectors keep their bottles in a spreadsheet. In Google Sheets, the
+extension reads the cells you select (or copy), works out which bottle they
+describe, and looks it up on Whiskybase: its rating, its photo and a price
+estimate, as on any shop's page.
+
+## Two ways to use it
+
+- **Select and click.** Select the cells of one bottle, such as its row in
+  your collection, and click the extension's icon. The popup says it is
+  fetching the cells from Google Sheets, and then shows the bottle and its
+  Whiskybase match.
+- **Copy.** Select the cells and press Ctrl+C (⌘C on a Mac). The extension
+  picks up the copy and looks the bottle up straight away; the toolbar icon
+  shows how far it got (see below), and clicking it shows the bottle. Your
+  copy is not changed: you can paste it as usual.
+
+  This needs the extension to be running on the sheet already: with
+  automatic checking turned on (on the extension's options page), or after
+  you have clicked its icon on that sheet once.
+
+## The toolbar icon
+
+- While the extension reads the cells and searches Whiskybase, the glass in
+  its icon fills up, over and over.
+- A green tick (✓) means the cells describe a whisky bottle.
+- **WB** means the bottle was found on Whiskybase; click the icon to see it.
+  A green tick that stays means there was no confident match: the popup then
+  lists the closest bottles on Whiskybase, and offers a search of your own.
+
+## How the cells are read
+
+- **Column headings in row 1.** For cells in one row, the extension reads the
+  headings in row 1 of the same columns, to tell what each cell is: the
+  distillery, the bottling's name, its age, its strength and so on. Those
+  headings don't have to be selected. Headings like these are understood:
+
+  | What | Headings, for example |
+  | --- | --- |
+  | Distillery or brand | Distillery, Brand, Producer, Maker |
+  | The bottling's name | Name, Bottle, Bottling, Whisky, Product, Description, Expression, Release, Edition, Label |
+  | Strength | ABV, Alcohol, Strength, Vol, % |
+  | Volume | Volume, Size, Content(s), Bottle size, cl, ml |
+  | Age | Age, Stated age, Years, YO |
+
+  Other headings (Bottler, Vintage, Cask, Region and so on) are passed on as
+  they are, as a shop's table of specifications would be.
+- **Labels in column A.** If your sheet has one bottle per column instead,
+  select cells in one column: the labels in column A say what each cell is.
+- **Bare numbers get their column's unit.** 46 under "ABV" is 46% (and 0.46
+  is too), 70 under "Size" is 70 cl (and 700 is 700 ml), 12 under "Age" is
+  12 years.
+- **Your own columns are left out.** Columns about your collection rather
+  than the bottle, such as the price paid, the date bought, where you bought
+  it, your notes, your rating, the number of bottles or whether one is
+  opened, are ignored. That way, the year you bought a bottle isn't taken for
+  its vintage.
+- **Without headings,** the selected cells are read in turn, as one line of
+  text: "Lagavulin", "16 years" and "43%" work, for instance. A bare number
+  then has no unit, so 16 on its own isn't taken for an age.
+
+## A Whiskybase link or ID in the cells
+
+If the cells hold a link to a bottle on Whiskybase
+(`https://www.whiskybase.com/whiskies/whisky/233907/…`), or its ID
+(`WB233907`), the extension shows that bottle straight away, without a
+search. The link may be the cell's text, a link on the cell (Insert → Link),
+or a `HYPERLINK()` formula. A link on a cell is only picked up when you copy
+the cells; clicking the icon sees the cell's text and `HYPERLINK()` formulas.
+
+## One bottle at a time
+
+Cells in several rows (and several columns) describe several bottles. The
+popup then asks you to select the cells of one bottle, unless the cells hold
+exactly one Whiskybase link or ID, which settles it.
+
+## Privacy
+
+The cells are fetched from the spreadsheet on docs.google.com, as the sheet
+itself would fetch them, with your own access to it: nothing is sent anywhere
+else. The search on Whiskybase contains only the search terms made from the
+bottle's details (distillery, name, age and so on), as on any other page.
+Bottles found in a sheet are not remembered for the badges on lists of
+bottles. See the README's privacy section for the rest.
+
+## Limitations
+
+- The extension relies on parts of Google Sheets that are not a documented
+  interface (the name box above the grid, and the address it fetches the
+  cells from), so an update of Google Sheets could break it.
+- If the sheet's owner turned off downloading, printing and copying for
+  viewers, the cells can't be read.
+- Only Google Sheets in the browser: not Excel, Numbers, or Sheets' own apps.

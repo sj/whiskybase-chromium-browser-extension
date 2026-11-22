@@ -568,18 +568,28 @@
       return result;
     }
 
+    function send(msg) {
+      try {
+        chrome.runtime.sendMessage(msg).catch(() => {});
+      } catch (e) {
+        // Extension reloaded or removed.
+      }
+    }
+
+    // The glass in the toolbar icon fills while the cells are read (background.js).
+    const busy = () => send({ type: 'whisky:busy', busy: true });
+
     let reported = null;
     // Reported once for the same cells and bottle: opening the popup again
     // shouldn't look the bottle up again.
     function report(result) {
       const key = JSON.stringify([result.url, result.status, result.whisky, result.error]);
-      if (key === reported) return result;
-      reported = key;
-      try {
-        chrome.runtime.sendMessage({ type: 'whisky:detection', result }).catch(() => {});
-      } catch (e) {
-        // Extension reloaded or removed.
+      if (key === reported) {
+        send({ type: 'whisky:busy', busy: false });
+        return result;
       }
+      reported = key;
+      send({ type: 'whisky:detection', result });
       return result;
     }
 
@@ -590,6 +600,7 @@
       const url = `${location.origin}${location.pathname}#gid=${info.gid}`;
       const empty = { url, source: 'sheets', range, listing: false, canonical: null, status: 'none', confidence: 0, score: 0, whisky: {}, reasons: [] };
       if (!range) return report({ ...empty, error: 'noselection' });
+      busy();
       try {
         const [rows, labels] = await Promise.all([fetchRows(range), labelsFor(range)]);
         return report(detectCells(range, rows, labels, formula()));
@@ -604,6 +615,7 @@
       const data = e.clipboardData;
       const range = nameBox();
       if (!data || !range) return;
+      busy();
       const html = data.getData('text/html');
       const text = data.getData('text/plain');
       let rows = S.parseTsv(text);
