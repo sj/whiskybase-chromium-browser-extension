@@ -195,6 +195,11 @@ check('SheetCells.parseCsv / parseTsv', () => {
   assert.deepEqual(SC.parseCsv('"x",""'), [['x', '']]);
   assert.deepEqual(SC.parseTsv('a\tb\r\nc\td\n'), [['a', 'b'], ['c', 'd']]);
 });
+check('SheetCells.toCsv: the headings, or the labels, with the cells read', () => {
+  assert.equal(SC.toCsv({ rows: [['Ardbeg', '10 "Ten"', '', '']], labels: ['Distillery', 'Name', '', ''] }), '"Distillery","Name"\n"Ardbeg","10 ""Ten"""');
+  assert.equal(SC.toCsv({ rows: [['Bowmore'], ['18']], labels: ['Distillery', 'Age'], along: 'column' }), '"Distillery","Bowmore"\n"Age","18"');
+  assert.equal(SC.toCsv({ rows: [['Lagavulin', '16']] }), '"Lagavulin","16"');
+});
 check('SheetCells.whiskybaseIds: links and WB IDs, once each', () => {
   assert.deepEqual(SC.whiskybaseIds('https://www.whiskybase.com/whiskies/whisky/233907/inchgower and WB233907'), ['233907']);
   assert.deepEqual(SC.whiskybaseIds('WB 1290, wb12'), ['1290', '12']);

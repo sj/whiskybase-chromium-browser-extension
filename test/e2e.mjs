@@ -499,7 +499,12 @@ await check('Google Sheets: the cells selected are a bottle, looked up on Whisky
   await waitFor(`document.readyState === 'complete'`, popup.session);
   await evaluate(`chrome.tabs.query = async () => [{ id: ${sheet.tabId}, url: ${JSON.stringify(SHEET)} }]; scan(false)`, popup.session);
   expect(await waitFor(`document.getElementById('parsed-title').textContent === 'Whisky information from sheet' && document.querySelector('.wb-id') && 'ok'`, popup.session), 'ok', 'popup');
-  expect(await evaluate(`document.getElementById('sheet-cells').textContent`, popup.session), 'Cells read from the sheet: C9 (column headings: C1)', 'cells in the details');
+  expect(await evaluate(`document.getElementById('sheet-cells').textContent`, popup.session), 'Cells read from the sheet: C9 (column headings: C1). CSV data', 'cells in the details');
+  const csv = await evaluate(`new Promise((resolve) => {
+    navigator.clipboard.writeText = async (text) => resolve(text);
+    document.querySelector('.csv-data').click();
+  })`, popup.session);
+  expect(csv, '"Bottler"\n"Inchgower MM"', 'CSV data copied');
   expect(await evaluate(`document.querySelector('.wb-details p').textContent`, popup.session), 'The Whiskybase ID is in the selected cells, so there was nothing to search for.', 'match details');
   await evaluate(`chrome.tabs.remove(${popup.tabId})`, worker);
 });

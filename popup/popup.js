@@ -87,10 +87,15 @@ function render(result) {
 
   // In Google Sheets: which cells were read, and where their labels came from.
   const where = sheet && result.range && SheetCells.labelRange(result.range);
-  $('sheet-cells').textContent = !sheet || !result.range ? ''
-    : `Cells read from the sheet: ${result.range}` +
-      (where ? ` (${where.along === 'row' ? 'column headings' : 'row labels'}: ${where.range.replace(/^([A-Z]+\d+):\1$/, '$1')})` : '');
-  $('sheet-cells').hidden = !$('sheet-cells').textContent;
+  $('sheet-cells').replaceChildren();
+  if (sheet && result.range) {
+    $('sheet-cells').append(
+      `Cells read from the sheet: ${result.range}` +
+        (where ? ` (${where.along === 'row' ? 'column headings' : 'row labels'}: ${where.range.replace(/^([A-Z]+\d+):\1$/, '$1')})` : '')
+    );
+    if (result.sheetData) $('sheet-cells').append('. ', csvCopy(SheetCells.toCsv(result.sheetData)));
+  }
+  $('sheet-cells').hidden = !$('sheet-cells').childNodes.length;
 
   const list = $('reasons');
   list.replaceChildren();
@@ -177,6 +182,17 @@ function copyButton(text, label, glyph = COPY_ICON) {
     }, 1500);
   });
   return button;
+}
+
+// "CSV data", and the button beside it, copy the cells read from the sheet.
+function csvCopy(csv) {
+  const button = copyButton(csv, 'Copy CSV data obtained from Google Sheet to clipboard');
+  const text = el('a', { href: '#', className: 'csv-data', title: button.title }, 'CSV data');
+  text.addEventListener('click', (e) => {
+    e.preventDefault();
+    button.click();
+  });
+  return el('span', { className: 'csv-copy' }, text, button);
 }
 
 function candidateList(candidates) {

@@ -574,7 +574,9 @@
       const info = S.sheetInfo(location.href);
       const url = `${location.origin}${location.pathname}#gid=${info.gid}&range=${encodeURIComponent(range)}`;
       const a = S.analyse({ rows, ...labels, extra });
-      const base = { url, source: 'sheets', range, listing: false, canonical: null };
+      // The cells as read, for the popup to offer as CSV.
+      const sheetData = { rows: rows.slice(0, 50), labels: labels.labels, along: labels.along };
+      const base = { url, source: 'sheets', range, listing: false, canonical: null, sheetData };
       if (a.multiple) {
         return { ...base, status: 'none', multiple: true, confidence: 0, score: 0, whisky: {}, reasons: [] };
       }

@@ -100,6 +100,20 @@
     return `/spreadsheets/d/${info.id}/htmlview/sheet?${q}`;
   }
 
+  /**
+   * The cells read, as CSV text: the column headings first (or the row labels
+   * as the first column), as the popup offers it to copy. Empty columns at the
+   * end, as a whole row has, are left out.
+   */
+  function toCsv({ rows, labels = [], along = 'row' }) {
+    let table = (rows || []).map((r) => [...r]);
+    if (labels.length && along === 'column') table = table.map((r, i) => [labels[i] || '', ...r]);
+    else if (labels.length) table.unshift([...labels]);
+    const width = Math.max(0, ...table.map((r) => r.findLastIndex((c) => clean(c)) + 1));
+    const quote = (c) => `"${String(c == null ? '' : c).replace(/"/g, '""')}"`;
+    return table.map((r) => Array.from({ length: width }, (_, i) => quote(r[i])).join(',')).join('\n');
+  }
+
   /** Rows of cells from CSV (RFC 4180: quoted fields may hold commas, quotes and newlines). */
   function parseCsv(text) {
     const rows = [];
@@ -234,7 +248,7 @@
     return { cells, wbId, multiple: false, html };
   }
 
-  const api = { isSheet, sheetInfo, parseRange, labelRange, csvUrl, htmlUrl, parseCsv, parseTsv, whiskybaseIds, analyse, colLetters };
+  const api = { isSheet, sheetInfo, parseRange, labelRange, csvUrl, htmlUrl, parseCsv, parseTsv, toCsv, whiskybaseIds, analyse, colLetters };
   root.SheetCells = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

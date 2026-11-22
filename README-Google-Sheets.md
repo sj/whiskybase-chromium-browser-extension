@@ -62,7 +62,9 @@ estimate, as on any shop's page.
   then has no unit, so 16 on its own isn't taken for an age.
 
 **Details of parsed data**, in the popup, says which cells were read (B34:G34,
-say) and where their headings or labels came from (B1:G1).
+say) and where their headings or labels came from (B1:G1). **CSV data**, after
+it, copies the headings and the cells as the extension read them, as CSV
+text: handy to see what it saw, or to include when you report a problem.
 
 ## A Whiskybase link or ID in the cells
 

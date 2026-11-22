@@ -394,6 +394,11 @@ a bottle on sale, and the user picked those cells. Each detection's address is
 the sheet's with the range (`#gid=0&range=B3:F3`), so that a lookup belongs to
 those cells; matches in a sheet aren't stored for lists of bottles.
 
+The detection keeps the cells as read (`sheetData`: rows, labels and which
+way they run); the popup's **CSV data** copies them as CSV
+(`SheetCells.toCsv`), headings first, so a problem report can include exactly
+what the extension saw.
+
 While the cells are read (a copy, or the popup asking for the selection),
 the content script sends `whisky:busy`, so that the glass in the toolbar icon
 fills from the start; `busy: false` when the cells turn out to be the ones

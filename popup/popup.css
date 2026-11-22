@@ -116,6 +116,9 @@ summary {
 .sheet-cells {
   margin: 6px 0 0;
 }
+.csv-copy {
+  white-space: nowrap;
+}
 
 
 #wb {
