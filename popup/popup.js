@@ -47,7 +47,7 @@ function render(result) {
   const statusText = sheet && status === 'none' ? 'No whisky bottle in the selected cells' : STATUS_TEXT[status];
   showStatus(status, statusText, `Confidence: ${Math.round(result.confidence * 100)}%`);
   $('parsed-title').textContent = sheet
-    ? status === 'none' && !result.multiple ? 'No whisky information in the selected cells' : 'Whisky information from sheet'
+    ? status === 'none' && !result.multiple && !result.error ? 'No whisky information in the selected cells' : 'Whisky information from sheet'
     : status === 'none' ? 'No whisky information detected' : 'Whisky information detected';
   // A detected bottle speaks for itself; otherwise the box asks for feedback (and, when
   // nothing was found, the heading already says so).
@@ -110,13 +110,16 @@ function render(result) {
   $('no-reasons').hidden = reasons.length > 0;
   $('accept').textContent = `${result.status === 'whisky' ? 'Accepted' : 'Not accepted'}: scored ${result.score} points.`;
   $('accept').hidden = !reasons.length;
-  $('why').hidden = false;
+  $('why').hidden = result.error === 'notallowed';
 
   renderWhiskybase();
 }
 
 // In Google Sheets: what to select instead (content.js reads the selected cells).
 function sheetHint(result) {
+  if (result.error === 'notallowed') {
+    return 'This sheet isn’t analyzed. Check the box above to let the extension read the cells you select.';
+  }
   if (result.error === 'nocells') {
     return 'The selected cells could not be read from this spreadsheet. Copy them (Ctrl+C) instead, and click the extension’s icon again.';
   }
@@ -556,8 +559,10 @@ async function scan(rescan) {
     $('status').textContent = 'You’re looking at Whiskybase — no more information to show.';
     return;
   }
-  // In Google Sheets, the selected cells are fetched from the spreadsheet first.
-  if (SheetCells.isSheet(tab.url || '')) {
+  // In Google Sheets, the selected cells are fetched from the spreadsheet first,
+  // if the user lets the extension read this sheet.
+  $('sheet-consent').hidden = !SheetCells.isSheet(tab.url || '');
+  if (!$('sheet-consent').hidden && (await showSheetConsent(tab.url))) {
     $('parsed-title').textContent = 'Whisky information from sheet';
     $('status').hidden = false;
     $('status').className = 'status status-loading';
@@ -581,6 +586,32 @@ async function scan(rescan) {
     );
   }
 }
+
+// --- Google Sheets ------------------------------------------------------------
+// The extension only reads the cells of the sheets the user lets it: checked
+// here for one sheet (sheet:<id>), or for all of them on the welcome page
+// (sheetsAuto). See sheets.js and content.js.
+
+let consentSheet = null;
+
+/** Shows the checkbox for the sheet in the tab; whether the extension may read it. */
+async function showSheetConsent(url) {
+  consentSheet = SheetCells.sheetInfo(url).id;
+  const key = SheetCells.consentKey(consentSheet);
+  const { allowed } = SheetCells.sheetAllowed(await chrome.storage.local.get(['sheetsAuto', key]), consentSheet);
+  $('sheet-allow').checked = allowed;
+  const mac = /mac/i.test(navigator.userAgentData?.platform || navigator.platform || '');
+  $('sheet-how').textContent =
+    `Select the cells of a bottle (a row, say), then press ${mac ? '⌘C' : 'Ctrl+C'} or click the extension’s icon. ` +
+    'The cells are analyzed locally, in your browser.';
+  return allowed;
+}
+
+$('sheet-allow').addEventListener('change', async (e) => {
+  if (!consentSheet) return;
+  await chrome.storage.local.set({ [SheetCells.consentKey(consentSheet)]: e.target.checked });
+  scan(true);
+});
 
 // --- Notices --------------------------------------------------------------------
 // The welcome page (settings-welcome/settings-welcome.js), also the options page, has the two steps

@@ -16,7 +16,7 @@ By default, the extension only analyses the current web page when you click its 
 On the Scotch Malt Whisky Society's own site (smws.com), the extension also adds the distillery's name after each bottle code on the page: "3.369" shows as "3.369 (Bowmore)".
 Browsing a long list of bottles, such as a shop's whisky section? With automatic checking on, the photos of bottles that the extension has matched to Whiskybase before get a small badge with the extension's icon and the bottle's Whiskybase rating. This only uses what the extension already knows: nothing is looked up on Whiskybase for it. Click a badge to open the extension on that bottle, with its photo, rating and price estimate. A bottle's own page gets the same badge on its photo once the bottle has been matched. And when the extension recognises a bottle on a page, a very faint icon after the bottle's title opens the extension too.
 
-Keeping your collection in Google Sheets? Select the cells of a bottle (a row, say) and click the extension's icon: it reads those cells, uses the sheet's column headings to tell the distillery from the age or the strength, and looks the bottle up on Whiskybase. If the cells hold a Whiskybase link or ID (WB233907), it shows that bottle straight away. Copying cells (Ctrl+C) works too, once the extension has been clicked on the sheet (or on every sheet, with automatic checking on). See [README-Google-Sheets.md](README-Google-Sheets.md) for how the cells are read.
+Keeping your collection in Google Sheets? Select the cells of a bottle (a row, say) and click the extension's icon: it reads those cells, uses the sheet's column headings to tell the distillery from the age or the strength, and looks the bottle up on Whiskybase. If the cells hold a Whiskybase link or ID (WB233907), it shows that bottle straight away. Copying cells (Ctrl+C) works too, once the extension has been clicked on the sheet (or on every sheet, with automatic checking on). It only reads the sheets you let it: one at a time, with a checkbox in its popup, or all of them, with a setting on its options page. See [README-Google-Sheets.md](README-Google-Sheets.md) for how the cells are read.
 
 **Please note**: This is an independent project; it is not affiliated with nor endorsed by Whiskybase. 
 
@@ -71,7 +71,7 @@ to anyone, except for the Whiskybase lookups described below.
   This happens entirely inside your browser. When you right-click a bottle on a
   list of bottles and choose **Identify this bottle of whisky**, the extension also fetches
   that bottle's page from the same site, as the list itself would. In Google
-  Sheets, it reads the cells you selected or copied: it fetches their values
+  Sheets, it reads the cells you selected or copied, in the sheets you let it read: it fetches their values
   (and the column headings) from the spreadsheet on docs.google.com, as the
   sheet itself would, with your own access to it.
 - **Whiskybase lookups.** When the extension is confident it has found a bottle,

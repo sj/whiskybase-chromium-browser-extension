@@ -447,7 +447,12 @@ await check('a list with a match stored for its own address: one badge per photo
 // the formula bar; the grid is a canvas), and the cells from its gviz endpoint.
 await check('Google Sheets: the cells selected are a bottle, looked up on Whiskybase', async () => {
   const sheet = await openPage(SHEET);
-  const result = await waitFor(`chrome.tabs.sendMessage(${sheet.tabId}, { type: 'whisky:get' }).then((r) => r && r.source === 'sheets' && r)`, worker);
+  // Not to be read until the user says so: the dot on the icon asks.
+  const asked = await waitFor(`chrome.tabs.sendMessage(${sheet.tabId}, { type: 'whisky:get' }).then((r) => r && r.source === 'sheets' && r)`, worker);
+  expect(asked.error, 'notallowed', 'not read without consent');
+  expect(await waitFor(`marks.get(${sheet.tabId})`, worker), 'ask', 'dot on the icon');
+  await evaluate(`chrome.storage.local.set({ 'sheet:e2e-sheet': true })`, worker);
+  const result = await waitFor(`chrome.tabs.sendMessage(${sheet.tabId}, { type: 'whisky:get' }).then((r) => r && r.source === 'sheets' && !r.error && r)`, worker);
   expect(result.status, 'whisky', 'detection');
   expect(result.whisky.distillery, 'Inchgower', 'distillery');
   expect(result.whisky.abv, 44.5, 'ABV, from the column headed ABV');
@@ -506,6 +511,14 @@ await check('Google Sheets: the cells selected are a bottle, looked up on Whisky
   })`, popup.session);
   expect(csv, '"Bottler"\n"Inchgower MM"', 'CSV data copied');
   expect(await evaluate(`document.querySelector('.wb-details p').textContent`, popup.session), 'The Whiskybase ID is in the selected cells, so there was nothing to search for.', 'match details');
+  // Unchecked in the popup: not read any more.
+  expect(await evaluate(`!document.getElementById('sheet-consent').hidden && document.getElementById('sheet-allow').checked`, popup.session), true, 'checkbox shown, checked');
+  await evaluate(`document.getElementById('sheet-allow').click()`, popup.session);
+  expect(await waitFor(`chrome.storage.local.get('sheet:e2e-sheet').then((r) => r['sheet:e2e-sheet'] === false && 'off')`, worker), 'off', 'unchecked for this sheet');
+  expect((await detection(sheet.tabId)).error, 'notallowed', 'not read once unchecked');
+  expect(await waitFor(`document.getElementById('parsed-title').textContent === 'Whisky information from sheet' && !document.getElementById('status').hidden && document.getElementById('status').textContent`, popup.session), 'This sheet isn’t analyzed. Check the box above to let the extension read the cells you select.', 'popup asks');
+  expect(await evaluate(`marks.get(${sheet.tabId})`, worker), undefined, 'no dot once chosen');
+  await evaluate(`chrome.storage.local.remove('sheet:e2e-sheet')`, worker);
   await evaluate(`chrome.tabs.remove(${popup.tabId})`, worker);
 });
 

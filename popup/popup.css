@@ -113,6 +113,25 @@ summary {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+.sheet-consent {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.sheet-consent label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sheet-consent input {
+  margin: 2px 0 0;
+}
+.sheet-consent p {
+  margin: 4px 0 0 21px;
+}
 .sheet-cells {
   margin: 6px 0 0;
 }

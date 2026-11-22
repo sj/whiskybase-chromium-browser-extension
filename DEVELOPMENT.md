@@ -394,6 +394,15 @@ a bottle on sale, and the user picked those cells. Each detection's address is
 the sheet's with the range (`#gid=0&range=B3:F3`), so that a lookup belongs to
 those cells; matches in a sheet aren't stored for lists of bottles.
 
+Nothing is read from a sheet the user hasn't allowed: their choice for it in
+the popup's checkbox (`sheet:<spreadsheet id>` in local storage), else the
+welcome page's setting for all sheets (`sheetsAuto`, off by default;
+`SheetCells.sheetAllowed`). Otherwise the content script reports
+`error: 'notallowed'`, and, while the user hasn't chosen for that sheet,
+`ask: true`, which gives the toolbar icon its green dot (the `ask` mark in
+`background.js`). The copy listener reads the copied cells during the event,
+before it checks, since they are gone once it has awaited the storage.
+
 The detection keeps the cells as read (`sheetData`: rows, labels and which
 way they run); the popup's **CSV data** copies them as CSV
 (`SheetCells.toCsv`), headings first, so a problem report can include exactly

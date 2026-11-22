@@ -27,6 +27,7 @@ const BADGES = {
   match: { text: 'WB', color: '#1f5fa8', title: 'Found on Whiskybase' },
   whisky: { text: '✓', color: '#2e7d32', title: 'Whisky bottle detected' },
   possible: { text: '?', color: '#c77700', title: 'Possibly a whisky bottle' },
+  ask: { text: '', color: '#777777', title: 'Click to choose whether to analyze this Google Sheet' },
   none: { text: '', color: '#777777', title: 'No whisky bottle detected' },
 };
 
@@ -51,11 +52,11 @@ let lastRequestAt = 0;
 // A detected bottle is marked in the icon itself (a green dot, orange for a
 // possible one) rather than with a ✓ or ? badge, which would cover the glass
 // that fills while the bottle is looked up (see below). WB stays a badge.
-const marks = new Map(); // tabId → 'whisky' | 'possible'
+const marks = new Map(); // tabId → 'whisky' | 'possible' | 'ask' (a Google Sheet to choose for)
 
 function setBadge(tabId, key, name) {
   const badge = BADGES[key] || BADGES.none;
-  const title = key === 'none' ? badge.title : `${badge.title}: ${name}`;
+  const title = key === 'none' || !name ? badge.title : `${badge.title}: ${name}`;
   const mark = MARK_COLORS[key] ? key : null;
   chrome.action.setBadgeText({ tabId, text: mark ? '' : badge.text });
   chrome.action.setBadgeBackgroundColor({ tabId, color: badge.color });
@@ -75,7 +76,7 @@ function setBadge(tabId, key, name) {
 const ICON_PATHS = { 16: '/icons/icon16.png', 32: '/icons/icon32.png' };
 const GLASS = 'M46 16H82C80 26 78 34 81 44C90 58 96 70 94 82C92 92 84 96 78 97L77 102C83 103 88 105 88 109C88 112 86 113 84 113H44C42 113 40 112 40 109C40 105 45 103 51 102L50 97C44 96 36 92 34 82C32 70 38 58 47 44C50 34 48 26 46 16Z';
 const WHISKY = 'M42 64H86C90 72 90 80 88 84C85 90 78 92 70 92H58C50 92 43 90 40 84C38 80 38 72 42 64Z';
-const MARK_COLORS = { whisky: '#22c55e', possible: '#f59e0b' };
+const MARK_COLORS = { whisky: '#22c55e', possible: '#f59e0b', ask: '#22c55e' };
 const BUSY_LEVELS = [92, 88, 84, 80, 76, 72, 68, 64, 60, 56, 52, 52, 52, 52]; // the whisky's surface, empty to full and a moment full
 const BUSY_FRAME_MS = 110;
 const BUSY_MAX_MS = 60 * 1000; // in case the end is never heard of (the worker restarted, say)
@@ -716,7 +717,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   const tabId = sender.tab.id;
   const { status, whisky, url } = msg.result;
   if (Whiskybase.isWhiskybasePage(url)) return;
-  setBadge(tabId, status, whisky.name);
+  setBadge(tabId, msg.result.ask ? 'ask' : status, whisky.name);
   storeDetected(tabId, msg.result);
 
   const previousUrl = pageUrls.get(tabId);

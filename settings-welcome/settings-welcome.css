@@ -198,6 +198,22 @@ figure img {
   font-size: 13px;
 }
 
+/* A setting that isn't one of the steps: a checkbox with its label. */
+.setting {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.setting input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
 /* Some room between the fine print and the button below it. */
 .step .actions {
   margin-top: 16px;

@@ -94,6 +94,18 @@
     return `/spreadsheets/d/${info.id}/gviz/tq?${q}`;
   }
 
+  /**
+   * Whether the user lets the extension read this spreadsheet's cells: their
+   * choice for it in the popup (sheet:<id> in chrome.storage.local), else the
+   * setting for all sheets on the welcome page (sheetsAuto, off by default).
+   * `decided` says whether they chose for this one.
+   */
+  const consentKey = (id) => `sheet:${id}`;
+  function sheetAllowed(stored, id) {
+    const own = (stored || {})[consentKey(id)];
+    return { allowed: own != null ? !!own : !!(stored || {}).sheetsAuto, decided: own != null };
+  }
+
   /** The address of the cells as a web page, with their links (which the CSV leaves out). */
   function htmlUrl(info, range) {
     const q = new URLSearchParams({ gid: info.gid, range });
@@ -248,7 +260,7 @@
     return { cells, wbId, multiple: false, html };
   }
 
-  const api = { isSheet, sheetInfo, parseRange, labelRange, csvUrl, htmlUrl, parseCsv, parseTsv, toCsv, whiskybaseIds, analyse, colLetters };
+  const api = { isSheet, sheetInfo, consentKey, sheetAllowed, parseRange, labelRange, csvUrl, htmlUrl, parseCsv, parseTsv, toCsv, whiskybaseIds, analyse, colLetters };
   root.SheetCells = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

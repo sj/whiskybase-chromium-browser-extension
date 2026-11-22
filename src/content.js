@@ -525,6 +525,16 @@
     const S = globalThis.SheetCells;
     let copied = null; // { range, result }
 
+    // Only for the sheets the user lets the extension read (sheets.js).
+    async function consent() {
+      const key = S.consentKey(S.sheetInfo(location.href).id);
+      try {
+        return S.sheetAllowed(await chrome.storage.local.get(['sheetsAuto', key]), S.sheetInfo(location.href).id);
+      } catch (e) {
+        return { allowed: false, decided: true }; // extension reloaded or removed
+      }
+    }
+
     const nameBox = () => clean((document.querySelector('#t-name-box') || {}).value);
     const formula = () => clean((document.querySelector('#t-formula-bar-input') || {}).innerText);
 
@@ -617,19 +627,29 @@
       return result;
     }
 
-    async function readSelection() {
-      const range = nameBox();
-      if (copied && copied.range === range) return report(copied.result);
+    // The detection for no cells, for the sheet itself.
+    function noCells(range, error, more) {
       const info = S.sheetInfo(location.href);
       const url = `${location.origin}${location.pathname}#gid=${info.gid}`;
-      const empty = { url, source: 'sheets', range, listing: false, canonical: null, status: 'none', confidence: 0, score: 0, whisky: {}, reasons: [] };
-      if (!range) return report({ ...empty, error: 'noselection' });
+      return { url, source: 'sheets', range, listing: false, canonical: null, status: 'none', confidence: 0, score: 0, whisky: {}, reasons: [], error, ...more };
+    }
+
+    // Not allowed to read this sheet: the popup asks, and until the user has
+    // chosen for this sheet, the toolbar icon gets a dot (ask, background.js).
+    const notAllowed = (range, decided) => noCells(range, 'notallowed', { ask: !decided });
+
+    async function readSelection() {
+      const range = nameBox();
+      const { allowed, decided } = await consent();
+      if (!allowed) return report(notAllowed(range, decided));
+      if (copied && copied.range === range) return report(copied.result);
+      if (!range) return report(noCells(range, 'noselection'));
       busy();
       try {
         const [rows, labels, links] = await Promise.all([fetchRows(range), labelsFor(range), fetchLinks(range)]);
         return report(detectCells(range, rows, labels, `${links}\n${formula()}`));
       } catch (e) {
-        return report({ ...empty, error: 'nocells', detail: String(e.message || e) });
+        return report(noCells(range, 'nocells', { detail: String(e.message || e) }));
       }
     }
 
@@ -639,9 +659,11 @@
       const data = e.clipboardData;
       const range = nameBox();
       if (!data || !range) return;
-      busy();
+      // Read now: the copied cells are only there during the event.
       const html = data.getData('text/html');
       const text = data.getData('text/plain');
+      if (!(await consent()).allowed) return;
+      busy();
       let rows = S.parseTsv(text);
       if (/<table/i.test(html)) {
         const table = new DOMParser().parseFromString(html, 'text/html').querySelector('table');
@@ -651,6 +673,11 @@
       const result = detectCells(range, rows, await labelsFor(range), html);
       copied = { range, result };
       report(result);
+    });
+
+    // A sheet the user hasn't chosen for yet: the dot on the toolbar icon asks.
+    consent().then(({ allowed, decided }) => {
+      if (!allowed && !decided) report(notAllowed(nameBox(), decided));
     });
 
     chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {

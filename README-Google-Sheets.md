@@ -5,6 +5,20 @@ extension reads the cells you select (or copy), works out which bottle they
 describe, and looks it up on Whiskybase: its rating, its photo and a price
 estimate, as on any shop's page.
 
+## Only the sheets you choose
+
+The extension doesn't read your sheets until you say so. On a sheet it hasn't
+read before, its toolbar icon shows a green dot: click the icon and check
+**Analyze data from this Google Sheet to identify whisky information**. The
+extension remembers that for the sheet. Unchecking the box stops it again.
+
+To let it read all your sheets, check **Automatically analyze data from all
+Google Sheets to identify whisky information** on the extension's options page
+(right-click the icon → Options). The checkbox in the popup still turns it
+off for any one sheet.
+
+Either way, the analysis happens locally, in your browser (see Privacy below).
+
 ## Two ways to use it
 
 - **Select and click.** Select the cells of one bottle, such as its row in
@@ -16,7 +30,8 @@ estimate, as on any shop's page.
   shows how far it got (see below), and clicking it shows the bottle. Your
   copy is not changed: you can paste it as usual.
 
-  This needs the extension to be running on the sheet already: with
+  This needs the extension to be allowed to read the sheet (see above), and
+  to be running on it already: with
   automatic checking turned on (on the extension's options page), or after
   you have clicked its icon on that sheet once.
 
@@ -86,7 +101,7 @@ it.
 
 ## Privacy
 
-The cells are fetched from the spreadsheet on docs.google.com, as the sheet
+The extension only reads the sheets you let it (see above). The cells are fetched from the spreadsheet on docs.google.com, as the sheet
 itself would fetch them, with your own access to it: nothing is sent anywhere
 else. The search on Whiskybase contains only the search terms made from the
 bottle's details (distillery, name, age and so on), as on any other page.
