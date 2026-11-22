@@ -513,11 +513,11 @@ await check('Google Sheets: the cells selected are a bottle, looked up on Whisky
   expect(csv, '"Bottler"\n"Inchgower MM"', 'CSV data copied');
   expect(await evaluate(`document.querySelector('.wb-details p').textContent`, popup.session), 'The Whiskybase ID is in the selected cells, so there was nothing to search for.', 'match details');
   // Unchecked in the popup: not read any more.
-  expect(await evaluate(`!document.getElementById('sheet-consent').hidden && document.getElementById('sheet-allow').checked`, popup.session), true, 'checkbox shown, checked');
+  expect(await evaluate(`!document.getElementById('sheet-consent').hidden && document.getElementById('sheet-allow').checked && document.getElementById('sheet-how').hidden && !document.getElementById('sheet-help').hidden`, popup.session), true, 'checkbox shown, checked, help as a tooltip');
   await evaluate(`document.getElementById('sheet-allow').click()`, popup.session);
   expect(await waitFor(`chrome.storage.local.get('sheet:e2e-sheet').then((r) => r['sheet:e2e-sheet'] === false && 'off')`, worker), 'off', 'unchecked for this sheet');
   expect((await detection(sheet.tabId)).error, 'notallowed', 'not read once unchecked');
-  expect(await waitFor(`document.getElementById('parsed-title').textContent === 'Whisky information from sheet' && !document.getElementById('status').hidden && document.getElementById('status').textContent`, popup.session), 'This sheet isn’t analyzed. Check the box above to let the extension read the cells you select.', 'popup asks');
+  expect(await waitFor(`document.getElementById('parsed-title').textContent === 'Whisky information from sheet' && !document.getElementById('sheet-allow').checked && document.getElementById('status').hidden && !document.getElementById('sheet-how').hidden && document.getElementById('sheet-help').hidden && 'ok'`, popup.session), 'ok', 'popup asks with the checkbox and its help text');
   expect(await evaluate(`marks.get(${sheet.tabId})`, worker), undefined, 'no dot once chosen');
   await evaluate(`chrome.storage.local.remove('sheet:e2e-sheet')`, worker);
   await evaluate(`chrome.tabs.remove(${popup.tabId})`, worker);

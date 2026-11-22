@@ -53,7 +53,9 @@ function render(result) {
   // nothing was found, the heading already says so).
   $('status').hidden = status === 'whisky';
   const here = link(`${README_URL}#did-your-bottle-not-get-detected-on-a-page`, 'here');
-  if (sheet && status === 'none') {
+  if (sheet && result.error === 'notallowed') {
+    $('status').hidden = true; // the checkbox above says it all
+  } else if (sheet && status === 'none') {
     $('status').replaceChildren(sheetHint(result));
   } else if (status === 'none' && result.listing) {
     // Most likely the first page tried: a shop's or auction's list of bottles.
@@ -117,9 +119,6 @@ function render(result) {
 
 // In Google Sheets: what to select instead (content.js reads the selected cells).
 function sheetHint(result) {
-  if (result.error === 'notallowed') {
-    return 'This sheet isn’t analyzed. Check the box above to let the extension read the cells you select.';
-  }
   if (result.error === 'nocells') {
     return 'The selected cells could not be read from this spreadsheet. Copy them (Ctrl+C) instead, and click the extension’s icon again.';
   }
@@ -601,9 +600,14 @@ async function showSheetConsent(url) {
   const { allowed } = SheetCells.sheetAllowed(await chrome.storage.local.get(['sheetsAuto', key]), consentSheet);
   $('sheet-allow').checked = allowed;
   const mac = /mac/i.test(navigator.userAgentData?.platform || navigator.platform || '');
-  $('sheet-how').textContent =
+  const how =
     `Select the cells of a bottle (a row, say), then press ${mac ? '⌘C' : 'Ctrl+C'} or click the extension’s icon. ` +
     'The cells are analyzed locally, in your browser. No data ever leaves your computer (apart from Whiskybase search queries).';
+  // Spelled out until the sheet is checked; then in the question mark's tooltip.
+  $('sheet-how').textContent = how;
+  $('sheet-how').hidden = allowed;
+  $('sheet-help').title = $('sheet-help').ariaLabel = how;
+  $('sheet-help').hidden = !allowed;
   return allowed;
 }
 

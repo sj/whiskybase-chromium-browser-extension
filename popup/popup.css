@@ -119,12 +119,30 @@ summary {
   border: 1px solid var(--line);
   border-radius: 6px;
 }
+.sheet-allow-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
 .sheet-consent label {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  font-weight: 600;
   cursor: pointer;
+}
+.sheet-help {
+  display: inline-flex;
+  margin-top: 2px;
+  color: var(--muted);
+  opacity: 0.7;
+  cursor: help;
+}
+.sheet-help[hidden] {
+  display: none;
+}
+.sheet-help:hover,
+.sheet-help:focus-visible {
+  opacity: 1;
 }
 .sheet-consent input {
   margin: 2px 0 0;
