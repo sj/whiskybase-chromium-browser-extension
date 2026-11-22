@@ -147,7 +147,7 @@ summary {
 }
 .sheet-consent input {
   flex: none;
-  margin: 4px 0 0; /* level with the first line of text */
+  margin: 3px 0 0; /* level with the first line of text */
 }
 .sheet-consent p {
   margin: 4px 0 0 21px;
