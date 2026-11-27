@@ -580,6 +580,14 @@ await check('Google Sheets: the cells selected are a bottle, looked up on Whisky
   })`, popup.session);
   expect(csv, '"Bottler"\n"Inchgower MM"', 'CSV data copied');
   expect(await evaluate(`document.querySelector('.wb-details p').textContent`, popup.session), 'The Whiskybase ID is in the selected cells, so there was nothing to search for.', 'match details');
+  // One empty cell (Sheets always has one selected): asks for a selection.
+  await evaluate(`document.getElementById('t-name-box').value = 'B2'`, sheet.session);
+  await evaluate(`scan(true)`, popup.session);
+  expect(await waitFor(`document.getElementById('parsed-title').textContent === 'Select cells to start analysis of whisky information' && 'ok'`, popup.session), 'ok', 'popup asks for a selection');
+  await evaluate(`document.getElementById('t-name-box').value = 'C9'`, sheet.session);
+  await evaluate(`scan(true)`, popup.session);
+  await waitFor(`document.querySelector('.wb-id') && 'ok'`, popup.session);
+
   // Disabled in the popup: not read any more, until enabled again there.
   const shown = (id) => `!document.getElementById('${id}').hidden`;
   expect(await evaluate(`${shown('sheet-disable')} && !${shown('sheet-consent')} && ${shown('sheet-tip')}`, popup.session), true, 'link to disable, no button, the Ctrl+C tip');

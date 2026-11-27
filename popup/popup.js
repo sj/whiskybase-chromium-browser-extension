@@ -46,9 +46,15 @@ function render(result) {
   const sheet = result.source === 'sheets';
   const statusText = sheet && status === 'none' ? 'No whisky bottle in the selected cells' : STATUS_TEXT[status];
   showStatus(status, statusText, `Confidence: ${Math.round(result.confidence * 100)}%`);
-  $('parsed-title').textContent = sheet
-    ? status === 'none' && !result.multiple && !result.error ? 'No whisky information in the selected cells' : 'Whisky information from sheet'
-    : status === 'none' ? 'No whisky information detected' : 'Whisky information detected';
+  // In Google Sheets, one cell is always selected: nothing in it is taken for no selection yet.
+  const cell = sheet && SheetCells.parseRange(result.range || '');
+  const unselected = sheet && status === 'none' && !result.multiple &&
+    (result.error === 'noselection' || (!result.error && cell && cell.c0 != null && cell.c0 === cell.c1 && cell.r0 === cell.r1));
+  $('parsed-title').textContent = unselected
+    ? 'Select cells to start analysis of whisky information'
+    : sheet
+      ? status === 'none' && !result.multiple && !result.error ? 'No whisky information in the selected cells' : 'Whisky information from sheet'
+      : status === 'none' ? 'No whisky information detected' : 'Whisky information detected';
   // A detected bottle speaks for itself; otherwise the box asks for feedback (and, when
   // nothing was found, the heading already says so).
   $('status').hidden = status === 'whisky';
