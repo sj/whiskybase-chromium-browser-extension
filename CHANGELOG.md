@@ -10,6 +10,7 @@ For each release, changes are listed below. When a release is published, the cha
 - The **Check every page automatically** setting moved from the popup to the welcome page: its button has a checkbox that shows whether it is on, and turns it off again. In its place, the popup shows a banner at the top while the extension doesn't check every page, and another while it isn't pinned. Both open the welcome page, where the step they're about flashes, and can be dismissed until the browser restarts, or until that step is undone (unpinning the icon, or turning automatic checking off).
 - The popup always has the same width, so it no longer changes size as it opens.
 - **Clear stored bottle data** moved from the popup to the welcome page, under "Your privacy".
+- Jura is recognized by its short name, as well as Isle of Jura.
 - On a list of whisky bottles (a shop's whisky section, an auction), the popup now suggests opening the page of a specific bottle, and on pages that can't be scanned at all it suggests visiting an online whisky shop or auction.
 
 - Next to the Whiskybase ID's copy icon, a link icon copies the bottle's Whiskybase URL to the clipboard.

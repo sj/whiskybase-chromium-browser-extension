@@ -204,6 +204,10 @@ check('SheetCells.headingRows / headingRange / headingRow / wholeRows', () => {
   assert.equal(SC.wholeRows('B3:D5'), '3:5');
   assert.equal(SC.wholeRows('B3:B9'), null, 'cells in a column: one bottle per column');
 });
+check('Detector: Jura by its short name, Isle of Jura by its full one', () => {
+  assert.equal(D.matchDistillery('Jura 10 Year Old Origin'), 'Jura');
+  assert.equal(D.matchDistillery('Isle of Jura 1999'), 'Isle of Jura');
+});
 check('SheetCells.parseCsv / parseTsv', () => {
   assert.deepEqual(SC.parseCsv('"a","b, c"\n"say ""hi""","line\nbreak"\n'), [['a', 'b, c'], ['say "hi"', 'line\nbreak']]);
   assert.deepEqual(SC.parseCsv('"x",""'), [['x', '']]);

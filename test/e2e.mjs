@@ -66,6 +66,9 @@ const SHEET_GRIDS = {
     7: ['Inchgower', 'Madeira Finish', 'Murray McDavid', '46', '€ 60', 'WB 87.5', WB_URL, ''],
     8: ['Inchgower', { text: 'Madeira Finish', href: WB_URL }, 'Murray McDavid', '46'],
     10: ['Inchgower', 'Madeira Finish', '', '', '', '', 'Lagavulin 16', WB_URL],
+    // In the Distillery column: a distillery known by its short name, and one the detector doesn't know.
+    11: ['Jura', '12 Year Old', '', '40', ''],
+    12: ['Lochlea', 'Our Barley', '', '46', ''],
   },
   // A title above the headings, which are in row 4.
   7: {
@@ -527,6 +530,12 @@ await check('Google Sheets: the cells selected are a bottle, looked up on Whisky
   const elsewhere = await detection(sheet.tabId);
   expect(elsewhere.whisky.wbId, '233907', 'Whiskybase link in a cell not selected');
   expect(JSON.stringify(elsewhere).includes('Lagavulin'), false, 'nothing else from cells not selected');
+
+  // The Distillery column, for a known distillery or not.
+  for (const [row, name] of [['A11:D11', 'Jura'], ['A12:D12', 'Lochlea']]) {
+    await evaluate(`document.getElementById('t-name-box').value = '${row}'`, sheet.session);
+    expect((await detection(sheet.tabId)).whisky.distillery, name, `distillery in ${row}`);
+  }
 
   // Headings below a title: found in the top rows, remembered, and checked
   // again (rows 1 to 4) the next time, when a row above them has gone.

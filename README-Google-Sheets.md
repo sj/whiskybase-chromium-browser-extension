@@ -63,6 +63,8 @@ The analysis happens locally, in your browser (see Privacy below).
   | Volume | Volume, Size, Content(s), Bottle size, cl, ml |
   | Age | Age, Stated age, Years, YO |
 
+  Whatever is under a Distillery heading counts as the distillery, even one
+  the extension doesn't know from shops' pages.
   Other headings (Bottler, Vintage, Cask, Region and so on) are passed on as
   they are, as a shop's table of specifications would be.
 - **Labels in column A.** If your sheet has one bottle per column instead,

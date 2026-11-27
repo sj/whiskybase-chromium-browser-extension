@@ -621,7 +621,8 @@
       if (a.multiple) {
         return { ...base, status: 'none', multiple: true, confidence: 0, score: 0, whisky: {}, reasons: [] };
       }
-      const d = globalThis.WhiskyDetector.detect(new DOMParser().parseFromString(a.html, 'text/html'), { url });
+      // The user's own Distillery column counts, even for a distillery the detector doesn't know.
+      const d = globalThis.WhiskyDetector.detect(new DOMParser().parseFromString(a.html, 'text/html'), { url, trustDistillery: true });
       const result = { ...base, status: d.status, confidence: d.confidence, score: d.score, whisky: d.whisky, reasons: d.reasons };
       if (a.wbId) {
         // The sheet names the bottle on Whiskybase: nothing to guess. Its
