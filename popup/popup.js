@@ -64,6 +64,7 @@ function render(result) {
     $('status').hidden = true; // the button above says it all
   } else if (sheet && status === 'none') {
     $('status').replaceChildren(sheetHint(result));
+    $('status').classList.add('status-plain'); // what to do next, as text under the heading
   } else if (status === 'none' && result.listing) {
     // Most likely the first page tried: a shop's or auction's list of bottles.
     $('status').replaceChildren(
@@ -133,7 +134,7 @@ function sheetHint(result) {
   if (result.multiple) {
     return 'The selected cells seem to describe several bottles. Select the cells of one bottle (one row of your collection, say), or a cell with its Whiskybase link or ID.';
   }
-  return 'Select the cells that describe one bottle (its distillery or name, age, strength and so on), or a cell with its Whiskybase link or ID, and click the extension’s icon again. Copying cells (Ctrl+C) works too.';
+  return 'Select the cells that describe one bottle (its distillery or name, age, strength and so on), or a cell with its Whiskybase link or ID, and click the extension’s icon again.';
 }
 
 // --- Whiskybase lookup ------------------------------------------------------

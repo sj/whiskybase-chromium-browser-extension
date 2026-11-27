@@ -75,6 +75,13 @@ button {
   border-color: var(--maybe);
   background: color-mix(in srgb, var(--maybe) 12%, transparent);
 }
+/* In Google Sheets, a hint (select other cells, say) rather than a verdict: plain text. */
+.status.status-plain {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
 
 table {
   width: 100%;
