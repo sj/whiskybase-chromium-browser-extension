@@ -64,7 +64,6 @@ function render(result) {
     $('status').hidden = true; // the button above says it all
   } else if (sheet && status === 'none') {
     $('status').replaceChildren(sheetHint(result));
-    $('status').classList.add('status-plain'); // what to do next, as text under the heading
   } else if (status === 'none' && result.listing) {
     // Most likely the first page tried: a shop's or auction's list of bottles.
     $('status').replaceChildren(

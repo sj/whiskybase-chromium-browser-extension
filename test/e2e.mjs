@@ -584,7 +584,7 @@ await check('Google Sheets: the cells selected are a bottle, looked up on Whisky
   await evaluate(`document.getElementById('t-name-box').value = 'B2'`, sheet.session);
   await evaluate(`scan(true)`, popup.session);
   expect(await waitFor(`document.getElementById('parsed-title').textContent === 'Select cells to start analysis of whisky information' && 'ok'`, popup.session), 'ok', 'popup asks for a selection');
-  expect(await evaluate(`document.getElementById('status').classList.contains('status-plain') && !document.getElementById('status').textContent.includes('Ctrl+C') && !document.getElementById('sheet-tip').hidden`, popup.session), true, 'hint as plain text, the Ctrl+C tip below it');
+  expect(await evaluate(`getComputedStyle(document.getElementById('status')).borderLeftStyle === 'none' && !document.getElementById('status').textContent.includes('Ctrl+C') && !document.getElementById('sheet-tip').hidden`, popup.session), true, 'hint as plain text, the Ctrl+C tip below it');
   await evaluate(`document.getElementById('t-name-box').value = 'C9'`, sheet.session);
   await evaluate(`scan(true)`, popup.session);
   await waitFor(`document.querySelector('.wb-id') && 'ok'`, popup.session);

@@ -61,26 +61,18 @@ button {
   cursor: pointer;
 }
 
-.status {
+/* Hints and errors (nothing found, select other cells, can't be read) are
+   plain text under the heading; only a verdict on a bottle gets a box. */
+.status-whisky,
+.status-possible {
   padding: 8px 10px;
   border-radius: 6px;
-  border-left: 4px solid var(--none);
-  background: color-mix(in srgb, var(--none) 10%, transparent);
-}
-.status-whisky {
-  border-color: var(--ok);
+  border-left: 4px solid var(--ok);
   background: color-mix(in srgb, var(--ok) 12%, transparent);
 }
 .status-possible {
   border-color: var(--maybe);
   background: color-mix(in srgb, var(--maybe) 12%, transparent);
-}
-/* In Google Sheets, a hint (select other cells, say) rather than a verdict: plain text. */
-.status.status-plain {
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
 }
 
 table {
