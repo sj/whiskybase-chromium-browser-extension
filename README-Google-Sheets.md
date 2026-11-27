@@ -46,10 +46,14 @@ The analysis happens locally, in your browser (see Privacy below).
 
 ## How the cells are read
 
-- **Column headings in row 1.** For cells in one row, the extension reads the
-  headings in row 1 of the same columns, to tell what each cell is: the
-  distillery, the bottling's name, its age, its strength and so on. Those
-  headings don't have to be selected. Headings like these are understood:
+- **Column headings.** For cells in one row, the extension reads the
+  headings of the same columns, to tell what each cell is: the distillery,
+  the bottling's name, its age, its strength and so on. Those headings don't
+  have to be selected. They are in row 1, unless row 1 has no heading for
+  most of the selected cells (a title above the headings, say): then the
+  extension takes the first of the top 10 rows that has. It remembers that
+  row for the sheet, and checks it again each time, in case a row above it
+  was deleted or added. Headings like these are understood:
 
   | What | Headings, for example |
   | --- | --- |
@@ -87,7 +91,8 @@ If the cells hold a link to a bottle on Whiskybase
 (`WB233907`), the extension shows that bottle straight away, without a
 search, whatever the other cells say. The link may be the cell's text, a
 link on the cell (Insert → Link), or a `HYPERLINK()` formula, anywhere in the
-selected cells (a whole row, say). A link counts before an ID; if one row
+rows of the selected cells, even in a cell you didn't select (nothing else is
+taken from the cells you didn't select). A link counts before an ID; if one row
 links to several bottles, the first link counts. "WB 87.5" is taken for a
 rating, not an ID.
 

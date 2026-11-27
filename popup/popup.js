@@ -90,6 +90,7 @@ function render(result) {
 
   // In Google Sheets: which cells were read, and where their labels came from.
   const where = sheet && result.range && SheetCells.labelRange(result.range);
+  if (where && result.labelsAt) where.range = result.labelsAt; // the headings may be further down than row 1
   $('sheet-cells').replaceChildren();
   if (sheet && result.range) {
     $('sheet-cells').append(

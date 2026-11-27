@@ -545,34 +545,65 @@
       return S.parseCsv(await res.text());
     }
 
-    // The cells' links (HYPERLINK, or Insert → Link), from the sheet as a web
-    // page; Google may pass them through google.com/url?q=.
-    async function fetchLinks(range) {
+    // Cells from the sheet as a web page: their text as shown (the CSV would
+    // blank text in a column of numbers, a heading say, read with the rows
+    // below it) and their links (HYPERLINK, or Insert → Link), which Google
+    // may pass through google.com/url?q=. Each row with its number.
+    async function fetchTable(range) {
+      const res = await fetch(S.htmlUrl(S.sheetInfo(location.href), range), { credentials: 'include' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+      const href = (a) => {
+        try {
+          return new URL(a.getAttribute('href'), location.href).searchParams.get('q') || a.getAttribute('href');
+        } catch (e) {
+          return a.getAttribute('href');
+        }
+      };
+      return [...doc.querySelectorAll('tr')]
+        .map((tr) => ({ n: parseInt((tr.querySelector('th') || {}).textContent, 10), tds: [...tr.querySelectorAll('td')] }))
+        .filter((row) => row.n > 0)
+        .map(({ n, tds }) => ({
+          n,
+          // A merged cell stands for its first column; the others are empty.
+          cells: tds.flatMap((td) => [td.textContent, ...Array(Math.max(0, (td.colSpan || 1) - 1)).fill('')]),
+          links: tds.flatMap((td) => [...td.querySelectorAll('a[href]')].map(href)),
+        }));
+    }
+
+    // Everything in the cells' whole rows, selected or not, for a Whiskybase
+    // link or ID only (analyse takes nothing else from it); the selection's
+    // own links for cells in a column.
+    async function rowText(range) {
       try {
-        const res = await fetch(S.htmlUrl(S.sheetInfo(location.href), range), { credentials: 'include' });
-        if (!res.ok) return '';
-        const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
-        return [...doc.querySelectorAll('td a[href]')]
-          .map((a) => {
-            const href = a.getAttribute('href');
-            try {
-              return new URL(href, location.href).searchParams.get('q') || href;
-            } catch (e) {
-              return href;
-            }
-          })
-          .join('\n');
+        const rows = await fetchTable(S.wholeRows(range) || range);
+        return rows.flatMap((r) => [...r.cells, ...r.links]).join('\n');
       } catch (e) {
         return '';
       }
     }
 
-    async function labelsFor(range) {
+    // The column headings: in row 1, unless that row has no heading for most
+    // of the selected cells; then in the first of the top 10 rows that has.
+    // A row found further down is remembered for the sheet (sheetHeadings:),
+    // and rows 1 up to it read the next time, in case a row above it has gone.
+    const HEADING_ROWS = 10;
+    async function labelsFor(range, cells) {
       const where = S.labelRange(range);
       if (!where) return { labels: [], along: 'row' };
       try {
-        const rows = await fetchRows(where.range);
-        return { labels: where.along === 'row' ? rows[0] || [] : rows.map((r) => r[0]), along: where.along };
+        if (where.along === 'column') {
+          return { labels: (await fetchRows(where.range)).map((r) => r[0]), along: 'column', at: where.range };
+        }
+        const info = S.sheetInfo(location.href);
+        const key = `sheetHeadings:${info.id}:${info.gid}`;
+        const known = (await chrome.storage.local.get(key))[key] || 1;
+        let row = S.headingRow(await fetchTable(S.headingRows(range, known)), cells);
+        if (!row && known < HEADING_ROWS) row = S.headingRow(await fetchTable(S.headingRows(range, HEADING_ROWS)), cells);
+        const n = row ? row.n : 1;
+        if (n !== known) await (n === 1 ? chrome.storage.local.remove(key) : chrome.storage.local.set({ [key]: n }));
+        const labels = row ? row.cells : (await fetchTable(S.headingRange(range, 1)))[0]?.cells || [];
+        return { labels, along: 'row', at: S.headingRange(range, n) };
       } catch (e) {
         return { labels: [], along: 'row' };
       }
@@ -586,7 +617,7 @@
       const a = S.analyse({ rows, ...labels, extra });
       // The cells as read, for the popup to offer as CSV.
       const sheetData = { rows: rows.slice(0, 50), labels: labels.labels, along: labels.along };
-      const base = { url, source: 'sheets', range, listing: false, canonical: null, sheetData };
+      const base = { url, source: 'sheets', range, labelsAt: labels.at || null, listing: false, canonical: null, sheetData };
       if (a.multiple) {
         return { ...base, status: 'none', multiple: true, confidence: 0, score: 0, whisky: {}, reasons: [] };
       }
@@ -648,8 +679,9 @@
       if (!range) return report(noCells(range, 'noselection'));
       busy();
       try {
-        const [rows, labels, links] = await Promise.all([fetchRows(range), labelsFor(range), fetchLinks(range)]);
-        return report(detectCells(range, rows, labels, `${links}\n${formula()}`));
+        const [rows, text] = await Promise.all([fetchRows(range), rowText(range)]);
+        const labels = await labelsFor(range, rows[0] || []);
+        return report(detectCells(range, rows, labels, `${text}\n${formula()}`));
       } catch (e) {
         return report(noCells(range, 'nocells', { detail: String(e.message || e) }));
       }
@@ -672,7 +704,8 @@
         rows = [...table.rows].map((tr) => [...tr.cells].map((td) => td.textContent));
       }
       // Links (rich text, or HYPERLINK) are in the HTML only.
-      const result = detectCells(range, rows, await labelsFor(range), html);
+      const [labels, inRows] = await Promise.all([labelsFor(range, rows[0] || []), rowText(range)]);
+      const result = detectCells(range, rows, labels, `${html}\n${inRows}`);
       copied = { range, result };
       report(result);
     });

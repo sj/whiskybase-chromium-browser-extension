@@ -372,8 +372,20 @@ there (Sheets draws its grid on a canvas, so the cells aren't in the page).
   first click on the toolbar icon. Reading the clipboard afterwards instead
   would need the `clipboardRead` permission, whose prompt says the extension
   can read everything copied.
-- **Labels.** For cells in one row, the column headings in row 1 say what each
-  cell is; for cells in one column, the labels in column A.
+- **Labels.** For cells in one row, the column headings say what each cell
+  is; for cells in one column, the labels in column A. The headings are in
+  row 1, unless it has a heading (`isLabel`) for fewer than half the selected
+  cells that hold something: then in the first of rows 1–10 that has one for
+  at least half (`SheetCells.headingRow`). A row found below row 1 is stored
+  (`sheetHeadings:<id>:<gid>` in local storage), and rows 1 up to it are read
+  the next time, so that a row deleted or added above it is noticed. The
+  heading rows are read from the htmlview page rather than the CSV: the gviz
+  endpoint gives a column the type of most of its cells and blanks the others,
+  so a heading read with the rows of numbers below it could come back empty.
+- **Whole rows.** The links and text of the selected cells' whole rows
+  (htmlview, `SheetCells.wholeRows`) are searched for a Whiskybase link or
+  ID, and for nothing else; the selection's other data comes from its own
+  cells only. Cells in one column (a bottle per column) keep to the selection.
 
 `src/sheets.js` turns the cells into a small page for the detector: the
 bottle's name as its heading (the distillery or brand, and the columns headed

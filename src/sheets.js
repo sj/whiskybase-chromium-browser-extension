@@ -88,6 +88,42 @@
     return null;
   }
 
+  /**
+   * The column headings aren't always in row 1 (a title above them, say): the
+   * rows `1:n` that may hold them, over the selected cells' columns, for cells
+   * in one row below them.
+   */
+  function headingRows(text, n) {
+    const r = parseRange(text);
+    if (!r || r.r0 == null || r.r0 !== r.r1 || r.r0 <= 1) return null;
+    const last = Math.min(n, r.r0 - 1);
+    return r.c0 == null ? `1:${last}` : `${colLetters(r.c0)}1:${colLetters(r.c1)}${last}`;
+  }
+
+  /** The address of row `n`'s headings over the selected cells' columns. */
+  function headingRange(text, n) {
+    const r = parseRange(text);
+    return r && (r.c0 == null ? `${n}:${n}` : `${colLetters(r.c0)}${n}:${colLetters(r.c1)}${n}`);
+  }
+
+  /**
+   * The first of `rows` ({ n, cells }, top down) with a heading for at least
+   * half the selected cells that hold something (`cells`, in the same
+   * columns); null for none.
+   */
+  function headingRow(rows, cells) {
+    let want = cells.map((c, i) => (clean(c) ? i : -1)).filter((i) => i >= 0);
+    if (!want.length) want = cells.map((c, i) => i);
+    return rows.find((row) => 2 * want.filter((i) => isLabel(row.cells[i])).length >= want.length) || null;
+  }
+
+  /** The whole rows of the selected cells, for a Whiskybase link anywhere in them; null for a column. */
+  function wholeRows(text) {
+    const r = parseRange(text);
+    if (!r || r.r0 == null || (r.c0 != null && r.c0 === r.c1 && r.r0 !== r.r1)) return null;
+    return `${r.r0}:${r.r1}`;
+  }
+
   /** The gviz endpoint's CSV for a range of the sheet, relative to docs.google.com. */
   function csvUrl(info, range) {
     const q = new URLSearchParams({ tqx: 'out:csv', gid: info.gid, headers: '0', range });
@@ -208,7 +244,8 @@
   /**
    * The cells as one bottle, or why not. `rows` are rows of cell texts;
    * `labels` the column headings (or row labels) for them, `along` which of
-   * the two; `extra` more text the cells hold (links, a formula).
+   * the two; `extra` more text the cells (and the rest of their rows) hold:
+   * links, a formula. Only Whiskybase links and IDs are taken from `extra`.
    *
    * Returns { cells, wbId, multiple, html }: the non-empty cells (label and
    * text), the Whiskybase ID they name (see above), whether they
@@ -259,7 +296,7 @@
     return { cells, wbId, multiple: false, html };
   }
 
-  const api = { isSheet, sheetInfo, consentKey, sheetAllowed, parseRange, labelRange, csvUrl, htmlUrl, parseCsv, parseTsv, toCsv, whiskybaseIds, analyse, colLetters };
+  const api = { isSheet, sheetInfo, consentKey, sheetAllowed, parseRange, labelRange, headingRows, headingRange, headingRow, wholeRows, csvUrl, htmlUrl, parseCsv, parseTsv, toCsv, whiskybaseIds, analyse, colLetters };
   root.SheetCells = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

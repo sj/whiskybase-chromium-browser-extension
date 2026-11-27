@@ -190,6 +190,20 @@ check('SheetCells.labelRange: column headings for a row, row labels for a column
   assert.equal(SC.labelRange('A2:A9'), null, 'the labels themselves');
   assert.equal(SC.labelRange('B3:F4'), null, 'rows and columns');
 });
+check('SheetCells.headingRows / headingRange / headingRow / wholeRows', () => {
+  assert.equal(SC.headingRows('B6:D6', 10), 'B1:D5', 'rows above the cells only');
+  assert.equal(SC.headingRows('B12:D12', 4), 'B1:D4');
+  assert.equal(SC.headingRows('7:7', 10), '1:6', 'a whole row');
+  assert.equal(SC.headingRows('B3:D4', 10), null, 'rows and columns');
+  assert.equal(SC.headingRange('B9:D9', 4), 'B4:D4');
+  const rows = [{ n: 1, cells: ['My collection', '', ''] }, { n: 2, cells: ['', 'Name', ''] }, { n: 3, cells: ['Distillery', 'Name', ''] }];
+  assert.equal(SC.headingRow(rows, ['Ardbeg', '10', '46']).n, 3, 'the first with headings for most cells');
+  assert.equal(SC.headingRow(rows, ['', '10', '']).n, 2, 'only the cells that hold something count');
+  assert.equal(SC.headingRow([{ n: 1, cells: ['12', '46', ''] }], ['Ardbeg', '10', '46']), null, 'numbers are no headings');
+  assert.equal(SC.wholeRows('B3:D3'), '3:3');
+  assert.equal(SC.wholeRows('B3:D5'), '3:5');
+  assert.equal(SC.wholeRows('B3:B9'), null, 'cells in a column: one bottle per column');
+});
 check('SheetCells.parseCsv / parseTsv', () => {
   assert.deepEqual(SC.parseCsv('"a","b, c"\n"say ""hi""","line\nbreak"\n'), [['a', 'b, c'], ['say "hi"', 'line\nbreak']]);
   assert.deepEqual(SC.parseCsv('"x",""'), [['x', '']]);
