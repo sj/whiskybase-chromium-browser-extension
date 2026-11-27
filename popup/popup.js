@@ -592,16 +592,27 @@ async function scan(rescan) {
 // sheets.js and content.js.
 
 let consentSheet = null;
+let sheetEnabled = null; // in Google Sheets: whether the analysis is on for the sheet
 
-/** Shows the button or the link for the sheet in the tab; whether the extension may read it. */
+/**
+ * Shows the button or the link for the sheet in the tab; whether the extension
+ * may read it. Ctrl+C (⌘C) is only heard with automatic checking on: the
+ * explanation and a tip mention it then, and the banner for it otherwise.
+ */
 async function showSheetConsent(url) {
   consentSheet = SheetCells.isSheet(url) ? SheetCells.sheetInfo(url).id : null;
   const key = consentSheet && SheetCells.consentKey(consentSheet);
   const { allowed } = consentSheet ? SheetCells.sheetAllowed(await chrome.storage.local.get(key), consentSheet) : {};
+  sheetEnabled = consentSheet ? !!allowed : null;
+  const auto = await autoCheckOn();
   $('sheet-consent').hidden = !consentSheet || allowed;
   $('sheet-enable').checked = false;
-  $('sheet-copy-key').textContent = /mac/i.test(navigator.userAgentData?.platform || navigator.platform || '') ? '⌘C' : 'Ctrl+C';
+  $('sheet-copy').hidden = !auto;
+  $('sheet-tip').hidden = !consentSheet || !allowed || !auto;
   $('sheet-disable').hidden = !consentSheet || !allowed;
+  const mac = /mac/i.test(navigator.userAgentData?.platform || navigator.platform || '');
+  for (const el of document.querySelectorAll('.copy-key')) el.textContent = mac ? '⌘C' : 'Ctrl+C';
+  showNotices();
   return !!allowed;
 }
 
@@ -624,11 +635,17 @@ $('sheet-disable').addEventListener('click', () => setSheetAllowed(false));
 
 const ALL_SITES = ['http://*/*', 'https://*/*'];
 
-async function showNotices() {
+async function autoCheckOn() {
   const { autoCheck } = await chrome.storage.local.get('autoCheck');
+  return !!autoCheck && (await chrome.permissions.contains({ origins: ALL_SITES }));
+}
+
+async function showNotices() {
   const dismissed = await chrome.storage.session.get(['dismissed:notice-auto', 'dismissed:notice-pin']);
-  const on = !!autoCheck && (await chrome.permissions.contains({ origins: ALL_SITES }));
-  $('notice-auto').hidden = on || !!dismissed['dismissed:notice-auto'];
+  // On a sheet not enabled yet, the button to enable it is the one thing to do;
+  // once it is, the banner adds that automatic checking brings Ctrl+C along.
+  $('notice-auto').hidden = (await autoCheckOn()) || !!dismissed['dismissed:notice-auto'] || sheetEnabled === false;
+  $('notice-auto-sheets').hidden = !sheetEnabled;
   $('notice-pin').hidden = (await chrome.action.getUserSettings()).isOnToolbar || !!dismissed['dismissed:notice-pin'];
 }
 chrome.storage.onChanged.addListener((changes, area) => {

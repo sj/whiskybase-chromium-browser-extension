@@ -451,7 +451,12 @@ await check('Google Sheets: the cells selected are a bottle, looked up on Whisky
   const asked = await waitFor(`chrome.tabs.sendMessage(${sheet.tabId}, { type: 'whisky:get' }).then((r) => r && r.source === 'sheets' && r)`, worker);
   expect(asked.error, 'notallowed', 'not read without consent');
   expect(await waitFor(`marks.get(${sheet.tabId})`, worker), 'ask', 'dot on the icon');
+  // The dot without automatic checking: declarative rules, a plain icon for the sheets chosen for.
+  const rules = `new Promise((r) => chrome.declarativeContent.onPageChanged.getRules(r)).then((rs) => rs.map((r) => r.id + ' ' + r.conditions[0].pageUrl.urlMatches).join('; '))`;
+  expect(await waitFor(`${rules}.then((r) => r.includes('sheet-new') && r)`, worker), 'sheet-new ^https://docs\\.google\\.com/spreadsheets/(?:u/\\d+/)?d/', 'rule for new sheets');
   await evaluate(`chrome.storage.local.set({ 'sheet:e2e-sheet': true })`, worker);
+  expect(await waitFor(`${rules}.then((r) => r.includes('sheet-decided') && 'ok')`, worker), 'ok', 'rule for the sheets chosen for');
+  expect(await evaluate(`${rules}.then((r) => r.split('; ').find((x) => x.startsWith('sheet-decided')))`, worker), 'sheet-decided ^https://docs\\.google\\.com/spreadsheets/(?:u/\\d+/)?d/(?:e2e-sheet)(?:[/?#]|$)', 'enabled sheet in it');
   const result = await waitFor(`chrome.tabs.sendMessage(${sheet.tabId}, { type: 'whisky:get' }).then((r) => r && r.source === 'sheets' && !r.error && r)`, worker);
   expect(result.status, 'whisky', 'detection');
   expect(result.whisky.distillery, 'Inchgower', 'distillery');
@@ -514,15 +519,22 @@ await check('Google Sheets: the cells selected are a bottle, looked up on Whisky
   expect(await evaluate(`document.querySelector('.wb-details p').textContent`, popup.session), 'The Whiskybase ID is in the selected cells, so there was nothing to search for.', 'match details');
   // Disabled in the popup: not read any more, until enabled again there.
   const shown = (id) => `!document.getElementById('${id}').hidden`;
-  expect(await evaluate(`${shown('sheet-disable')} && !${shown('sheet-consent')}`, popup.session), true, 'link to disable, no button');
+  expect(await evaluate(`${shown('sheet-disable')} && !${shown('sheet-consent')} && ${shown('sheet-tip')}`, popup.session), true, 'link to disable, no button, the Ctrl+C tip');
   await evaluate(`document.getElementById('sheet-disable').click()`, popup.session);
   expect(await waitFor(`chrome.storage.local.get('sheet:e2e-sheet').then((r) => r['sheet:e2e-sheet'] === false && 'off')`, worker), 'off', 'disabled for this sheet');
   expect((await detection(sheet.tabId)).error, 'notallowed', 'not read once disabled');
   expect(await waitFor(`${shown('sheet-consent')} && !${shown('sheet-disable')} && !document.getElementById('sheet-enable').checked && document.getElementById('status').hidden && document.getElementById('parsed-title').textContent === 'Whisky information from Google Sheets' && 'ok'`, popup.session), 'ok', 'popup offers the button again');
   expect(await evaluate(`marks.get(${sheet.tabId})`, worker), undefined, 'no dot once disabled');
+  expect(await evaluate(`${shown('sheet-copy')} && !${shown('notice-auto')}`, popup.session), true, 'Ctrl+C in the explanation, no banner');
+  // Without automatic checking: no Ctrl+C, until the banner turns it on.
+  await evaluate(`chrome.storage.local.set({ autoCheck: false })`, worker);
+  await evaluate(`scan(true)`, popup.session);
+  expect(await waitFor(`${shown('sheet-consent')} && !${shown('sheet-copy')} && !${shown('notice-auto')} && 'ok'`, popup.session), 'ok', 'no Ctrl+C, no banner');
   await evaluate(`document.getElementById('sheet-enable').click()`, popup.session);
   expect(await waitFor(`chrome.storage.local.get('sheet:e2e-sheet').then((r) => r['sheet:e2e-sheet'] === true && 'on')`, worker), 'on', 'enabled with the button');
   expect(await waitFor(`!${shown('sheet-consent')} && ${shown('sheet-disable')} && document.querySelector('.wb-id') && 'ok'`, popup.session), 'ok', 'popup reads the cells once enabled');
+  expect(await evaluate(`${shown('notice-auto')} && ${shown('notice-auto-sheets')} && !${shown('sheet-tip')}`, popup.session), true, 'banner, with Ctrl+C');
+  await evaluate(`chrome.storage.local.set({ autoCheck: true })`, worker);
   await evaluate(`chrome.storage.local.remove('sheet:e2e-sheet')`, worker);
   await evaluate(`chrome.tabs.remove(${popup.tabId})`, worker);
 });

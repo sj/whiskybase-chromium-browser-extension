@@ -400,7 +400,15 @@ the popup, with its button or its **Disable sheet analysis** link
 `SheetCells.sheetAllowed`). Otherwise the content script reports
 `error: 'notallowed'`, and, while the user hasn't chosen for that sheet,
 `ask: true`, which gives the toolbar icon its green dot (the `ask` mark in
-`background.js`). The copy listener reads the copied cells during the event,
+`background.js`). Without automatic checking, the content script isn't on a
+sheet until the icon is clicked, so declarative rules (`declarativeContent`,
+which needs no access to the page and adds no permission warning) give the
+icon the dot on any sheet: one rule for all sheets, and one of a higher
+priority with the plain icon for the sheets chosen for already
+(`syncSheetRules`). An icon set for the tab goes before both. Ctrl+C needs
+the content script on the page before the copy, so only works with automatic
+checking: the popup mentions it then, and otherwise adds it to the banner
+for automatic checking once the sheet is enabled. The copy listener reads the copied cells during the event,
 before it checks, since they are gone once it has awaited the storage.
 
 The detection keeps the cells as read (`sheetData`: rows, labels and which
@@ -422,7 +430,7 @@ copying for viewers can't be read this way.
 
 | Path | Role |
 | ---- | ---- |
-| `manifest.json` | Manifest V3; `storage`, `activeTab`, `scripting` and `contextMenus` (the icon's and the page's right-click menu) permissions, access to www.whiskybase.com (pages) and static.whiskybase.com (photos), and optional access to all sites (for automatic checking) |
+| `manifest.json` | Manifest V3; `storage`, `activeTab`, `scripting`, `contextMenus` (the icon's and the page's right-click menu) and `declarativeContent` (the dot on a new Google Sheet) permissions, access to www.whiskybase.com (pages) and static.whiskybase.com (photos), and optional access to all sites (for automatic checking) |
 | `src/detector.js` | Detection and extraction, no dependencies (also used by the tests) |
 | `src/content.js` | Runs the detector on the page; re-scans single-page-app navigations and late-rendered content; marks images that link to bottles matched before; adds distillery names to SMWS codes on smws.com; in Google Sheets, reads the cells selected or copied instead |
 | `src/sheets.js` | Google Sheets: ranges, the cells' CSV, Whiskybase IDs in cells, and the cells as a page for the detector (no DOM; also used by the tests) |

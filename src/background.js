@@ -807,6 +807,48 @@ chrome.permissions.onAdded.addListener(async () => {
   syncAutoCheck();
 });
 
+// --- Google Sheets: the dot on a new sheet -----------------------------------
+// Without automatic checking, nothing of the extension runs on a sheet until
+// its icon is clicked, so declarative rules (which need no access to the page)
+// give the icon its dot on any Google Sheet the user hasn't chosen for yet:
+// one rule for all sheets, and one of a higher priority, whose plain icon wins,
+// for the sheets enabled or disabled already (sheet:<id>). An icon set for the
+// tab (setBadge) goes before both; Chrome drops it as the tab navigates.
+
+const SHEET_URL = '^https://docs\\.google\\.com/spreadsheets/(?:u/\\d+/)?d/';
+
+async function syncSheetRules() {
+  const decided = Object.keys(await chrome.storage.local.get(null))
+    .filter((k) => k.startsWith('sheet:'))
+    .map((k) => k.slice('sheet:'.length))
+    .filter((id) => /^[\w-]+$/.test(id));
+  const pageOf = (re) => new chrome.declarativeContent.PageStateMatcher({ pageUrl: { hostEquals: 'docs.google.com', urlMatches: re } });
+  const rules = [{ id: 'sheet-new', priority: 100, conditions: [pageOf(SHEET_URL)], actions: [new chrome.declarativeContent.SetIcon({ imageData: drawIcon(null, 'ask') })] }];
+  if (decided.length) {
+    rules.push({
+      id: 'sheet-decided',
+      priority: 200,
+      conditions: [pageOf(`${SHEET_URL}(?:${decided.join('|')})(?:[/?#]|$)`)],
+      actions: [new chrome.declarativeContent.SetIcon({ imageData: drawIcon(null, null) })],
+    });
+  }
+  // The rules' methods take callbacks rather than returning promises.
+  const event = chrome.declarativeContent.onPageChanged;
+  const call = (method, ...args) =>
+    new Promise((resolve, reject) => event[method](...args, () => (chrome.runtime.lastError ? reject(chrome.runtime.lastError) : resolve())));
+  try {
+    await call('removeRules', undefined);
+    await call('addRules', rules);
+  } catch (e) {
+    console.warn('Google Sheets rules:', e);
+  }
+}
+
+chrome.runtime.onInstalled.addListener(syncSheetRules);
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && Object.keys(changes).some((k) => k.startsWith('sheet:'))) syncSheetRules();
+});
+
 // --- Welcome page ----------------------------------------------------------
 // Opened once, when the extension is installed (not on updates): a new
 // extension is hidden behind Chrome's Extensions button and only looks at a page

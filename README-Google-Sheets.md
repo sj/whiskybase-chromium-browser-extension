@@ -28,12 +28,14 @@ The analysis happens locally, in your browser (see Privacy below).
   copy is not changed: you can paste it as usual.
 
   This needs the analysis to be enabled for the sheet (see above), and
-  to be running on it already: with
-  automatic checking turned on (on the extension's options page), or after
-  you have clicked its icon on that sheet once.
+  automatic checking to be turned on (the popup's banner, or the extension's
+  options page): without it, the extension only runs on a page once you click
+  its icon. The popup reminds you of the shortcut when it works.
 
 ## The toolbar icon
 
+- A green dot on a sheet you haven't enabled or disabled yet asks you to
+  choose, with or without automatic checking.
 - While the extension reads the cells and searches Whiskybase, the glass in
   its icon fills up, over and over.
 - A green dot in the top right corner of the icon means the cells describe a

@@ -10,7 +10,8 @@
     <div class="banners">
       <div id="notice-auto" class="banner" hidden>
         <button type="button" class="banner-text">
-          Click <u>here</u> to let the extension automatically check every page for whisky bottle details.
+          Click <u>here</u> to let the extension automatically check every page for whisky bottle details.<span id="notice-auto-sheets" hidden>
+          This will also enable the <span class="copy-key">Ctrl+C</span> keyboard shortcut for Google Sheets.</span>
         </button>
         <button type="button" class="banner-close" title="Dismiss" aria-label="Dismiss">
           <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true">
@@ -41,8 +42,8 @@
           <section id="sheet-consent" class="sheet-consent" hidden>
             <p>
               If you're someone who manages their collection in Google Sheets: the extension can automatically analyze
-              data from this sheet based on the cells you've selected; just click the extension icon or press
-              <span id="sheet-copy-key">Ctrl+C</span>.
+              data from this sheet based on the cells you've selected; just click the extension icon<span id="sheet-copy" hidden>
+              or press <span class="copy-key">Ctrl+C</span></span>.
             </p>
             <p>
               <label class="primary"><input type="checkbox" id="sheet-enable" /> Enable bottle analysis for this sheet</label>
@@ -57,6 +58,11 @@
           <section id="status" class="status status-loading">Scanning…</section>
 
           <table id="fields" hidden></table>
+
+          <!-- With automatic checking on, an enabled sheet's cells are looked up as they are copied. -->
+          <p id="sheet-tip" class="sheet-tip" hidden>
+            Tip: select cells and press <span class="copy-key">Ctrl+C</span> to look them up without opening this popup.
+          </p>
         </div>
 
         <details id="why" hidden>
