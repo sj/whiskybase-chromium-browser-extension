@@ -4,17 +4,16 @@ For each release, changes are listed below. When a release is published, the cha
 
 ## Under development (not released yet)
 
-- **Google Sheets**: select the cells of a bottle in your collection (a row, say) and click the extension's icon to see that bottle and its Whiskybase match. The column headings say what each cell is. With a Whiskybase link or ID (WB233907) in the cells, that bottle is shown straight away, without a search. With automatic checking on, copying cells (Ctrl+C) works too. The extension only reads the sheets you enable it for, each with a button in the popup (a green dot on the icon asks); a link at the bottom of the popup disables it again. A new permission, `declarativeContent`, puts the dot on a new sheet without access to the page; it comes with no warning. See README-Google-Sheets.md.
-- **Busy icon**: while the extension searches Whiskybase (and, in Google Sheets, reads the cells), the glass in its toolbar icon fills up. A detected bottle is now marked with a green dot on the icon (orange for a possible one) instead of a ✓ or ? badge, which covered the glass.
-- A welcome page opens when the extension is installed. It explains what the extension does and what to expect, and helps with two steps that make it visible: pinning its icon to the toolbar, and allowing it to check every page automatically. It is also the extension's options page (right-click the icon → Options), and the popup links to it ("Options & help").
-- The **Check every page automatically** setting moved from the popup to the welcome page: its button has a checkbox that shows whether it is on, and turns it off again. In its place, the popup shows a banner at the top while the extension doesn't check every page, and another while it isn't pinned. Both open the welcome page, where the step they're about flashes, and can be dismissed until the browser restarts, or until that step is undone (unpinning the icon, or turning automatic checking off).
-- The popup always has the same width, so it no longer changes size as it opens.
-- **Clear stored bottle data** moved from the popup to the welcome page, under "Your privacy".
-- Jura is recognized by its short name, as well as Isle of Jura.
-- On a list of whisky bottles (a shop's whisky section, an auction), the popup now suggests opening the page of a specific bottle, and on pages that can't be scanned at all it suggests visiting an online whisky shop or auction.
-
-- Next to the Whiskybase ID's copy icon, a link icon copies the bottle's Whiskybase URL to the clipboard.
+- **Google Sheets support**: select the cells of a bottle in your collection and click the extension's icon to see that bottle and its Whiskybase match. The column headings say what each cell is. The extension only reads the sheets you enable it for. A new permission, `declarativeContent`, puts the dot on a new sheet without access to the page. See README-Google-Sheets.md.
 - Right-click any page for a new menu entry: **Identify whisky on this page** on a page the extension hasn't checked yet, **Show bottle info and Whiskybase match** or **Show whisky bottle information** on a bottle's page, which open the extension's popup. On a list of bottles, right-click a bottle's photo or link and choose **Identify this bottle of whisky**: the extension reads that bottle's own page and shows it, with its Whiskybase match.
+- A **welcome page** opens when the extension is installed. It explains what the extension does and what to expect, and helps with two steps that make it visible: pinning its icon to the toolbar, and allowing it to check every page automatically. It is also the extension's options page (right-click the icon → Options), and the popup links to it ("Options & help").
+- **Icon changes**: while the extension searches Whiskybase or fetches Google Sheets data, the glass in its toolbar icon animates to indicate work in progress. A detected bottle is now marked with a green dot on the icon (orange for a possible one) instead of a ✓ or ? badge, which.
+- The **Check every page automatically** setting moved from the popup to the welcome/settings page.
+- **Clear stored bottle data** moved from the popup to the welcome page, under "Your privacy".
+- Various detection/matching improvements
+- On a list of whisky bottles (a shop's whisky section, an auction), the popup now suggests opening the page of a specific bottle, and on pages that can't be scanned at all it suggests visiting an online whisky shop or auction.
+- Next to the Whiskybase ID's copy icon, a link icon copies the bottle's Whiskybase URL to the clipboard.
+
 
 ## 0.4.0
 
