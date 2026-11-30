@@ -4,6 +4,8 @@ For each release, changes are listed below. When a release is published, the cha
 
 ## Under development (not released yet)
 
+## 0.5.0
+
 - **Google Sheets support**: select the cells of a bottle in your collection and click the extension's icon to see that bottle and its Whiskybase match. The column headings say what each cell is. The extension only reads data from sheets on which it is explicitly enabled. See README-Google-Sheets.md for more information.
 - Right-click any page for a new menu entry: **Identify whisky on this page**. If you right-click an image that clearly belongs to a single bottle (e.g. on a list of bottles), the menu will show **Identify this bottle of whisky** for fetching information just for that bottle.
 - A **welcome page** opens when the extension is installed. It explains what the extension does and what to expect, and helps with two steps that make the extension more useful: pinning its icon to the browser toolbar, and allowing it to check every page automatically (which was previously shown in the extension popup). This new welcome/settings page is also linked from the extension popup.
