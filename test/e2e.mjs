@@ -46,6 +46,60 @@ const WB_SEARCHES = {
   'Inchgower ': fixture('whiskybase/masterofmalt.com-inchgower-murray-mcdavid-whiskybase-search-results.html'),
   'Port Ellen ': fixture('whiskybase/whiskyauction.com-4838071-whiskybase-search-results.html'),
 };
+// A Google Sheet, and its cells by range: as CSV (the gviz endpoint), and as a
+// web page (htmlview), with the cells' links.
+const SHEET = 'https://docs.google.com/spreadsheets/d/e2e-sheet/edit#gid=0';
+PAGES[SHEET.split('#')[0]] = Buffer.from('<!doctype html><title>Collection - Google Sheets</title>' +
+  '<input id="t-name-box" value="A3:E3"><div id="t-formula-bar-input">Inchgower</div><canvas></canvas>');
+const WB_URL = 'https://www.whiskybase.com/whiskies/whisky/233907/inchgower';
+const SHEET_GRIDS = {
+  // By gid: rows by number, a cell as its text or { text, href }.
+  0: {
+    1: ['Distillery', 'Name', 'Bottler', 'ABV', 'Price paid', 'WB rating', 'Link', ''],
+    3: ['Inchgower', 'Fruity & Sweet Madeira Finish Cask Craft', 'Murray McDavid', '44.5', '€ 60'],
+    4: ['Inchgower', 'Madeira Finish', 'Murray McDavid', '44.5', WB_URL],
+    5: ['Ardbeg', '10', '', '46', ''],
+    6: ['Lagavulin', '16', '', '43', ''],
+    // A Whiskybase link as text, beside a rating that reads like a WB ID; a
+    // name that links to Whiskybase; a link in a column not selected (A10:B10),
+    // beside a cell whose text is not to be read.
+    7: ['Inchgower', 'Madeira Finish', 'Murray McDavid', '46', '€ 60', 'WB 87.5', WB_URL, ''],
+    8: ['Inchgower', { text: 'Madeira Finish', href: WB_URL }, 'Murray McDavid', '46'],
+    10: ['Inchgower', 'Madeira Finish', '', '', '', '', 'Lagavulin 16', WB_URL],
+    // In the Distillery column: a distillery known by its short name, and one the detector doesn't know.
+    11: ['Jura', '12 Year Old', '', '40', ''],
+    12: ['Lochlea', 'Our Barley', '', '46', ''],
+  },
+  // A title above the headings, which are in row 4.
+  7: {
+    1: ['My whisky collection', '', ''],
+    4: ['Distillery', 'Name', 'ABV'],
+    5: ['Ardbeg', 'Uigeadail', '54.2'],
+    6: ['Lagavulin', '16', '43'],
+  },
+};
+const sheetRequests = []; // the htmlview ranges asked for
+function sheetRows(gid, range) {
+  const grid = SHEET_GRIDS[gid] || {};
+  const m = (range || '').match(/^([A-Z])?(\d+)(?::([A-Z])?(\d+))?$/);
+  if (!m) return null;
+  const col = (c) => c.charCodeAt(0) - 65;
+  const [c0, c1] = m[1] ? [col(m[1]), col(m[3] || m[1])] : [0, Math.max(...Object.values(grid).map((r) => r.length)) - 1];
+  const rows = [];
+  for (let n = +m[2]; n <= +(m[4] || m[2]); n++) {
+    const cells = [];
+    for (let c = c0; c <= c1; c++) {
+      const cell = (grid[n] || [])[c] ?? '';
+      cells.push(typeof cell === 'string' ? { text: cell } : cell);
+    }
+    rows.push({ n, cells });
+  }
+  return rows;
+}
+const csvOf = (rows) => rows.map((r) => r.cells.map((c) => `"${c.text.replace(/"/g, '""')}"`).join(',')).join('\n');
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const htmlOf = (rows) => '<table><tbody>' + rows.map((r) => `<tr><th><div>${r.n}</div></th>` + r.cells.map((c) =>
+  `<td>${c.href ? `<a target="_blank" rel="noreferrer" href="https://www.google.com/url?q=${c.href}&amp;sa=D&amp;source=editors">${esc(c.text)}</a>` : esc(c.text)}</td>`).join('') + '</tr>').join('') + '</tbody></table>';
 const WB_BOTTLE = fixture('whiskybase/masterofmalt.com-inchgower-murray-mcdavid-whiskybase-bottle-page.html');
 // Photos (the lot's are laid out only with a size): any image will do.
 const PHOTO = readFileSync(join(root, 'icons', 'icon128.png'));
@@ -134,6 +188,19 @@ events.push(async (d) => {
   // A bottle's page is also fetched by the content script, from a list's link to it (with its query).
   const type = d.params.resourceType;
   const page = type === 'Document' ? PAGES[url] : (type === 'Fetch' || type === 'XHR') && (PAGES[url] || PAGES[url.split('?')[0]]);
+  const sheetQuery = url.startsWith('https://docs.google.com/spreadsheets/d/e2e-sheet/') && new URL(url).searchParams;
+  const sheetPart = sheetQuery && sheetRows(sheetQuery.get('gid'), sheetQuery.get('range'));
+  if (sheetPart && url.includes('/htmlview/')) sheetRequests.push(`${sheetQuery.get('gid')}:${sheetQuery.get('range')}`);
+  const cells = sheetPart && url.includes('/gviz/tq?') && csvOf(sheetPart);
+  const html = sheetPart && url.includes('/htmlview/') && htmlOf(sheetPart);
+  if (html) {
+    return send('Fetch.fulfillRequest', { requestId: d.params.requestId, responseCode: 200,
+      responseHeaders: [{ name: 'content-type', value: 'text/html; charset=utf-8' }], body: Buffer.from(html).toString('base64') }, d.sessionId);
+  }
+  if (cells) {
+    return send('Fetch.fulfillRequest', { requestId: d.params.requestId, responseCode: 200,
+      responseHeaders: [{ name: 'content-type', value: 'text/csv; charset=utf-8' }], body: Buffer.from(cells).toString('base64') }, d.sessionId);
+  }
   const body = page ? page
     : query ? search && search[1]
     : url.startsWith('https://www.whiskybase.com/whiskies/') ? WB_BOTTLE
@@ -411,6 +478,137 @@ await check('a list with a match stored for its own address: one badge per photo
   // In a card, a long name is cut short (with an ellipsis) to fit.
   const width = await waitFor(`(() => { const h = document.querySelector('.card [data-bottle-lookup-smws]'); return h && h.getAttribute('data-bottle-lookup-smws') + ' ' + h.shadowRoot.querySelector('span span').style.maxWidth; })()`, smwsList.session);
   expect(width, '1.309 6em', 'note in a card');
+});
+
+// A Google Sheet: the page as far as the extension reads it (the name box and
+// the formula bar; the grid is a canvas), and the cells from its gviz endpoint.
+await check('Google Sheets: the cells selected are a bottle, looked up on Whiskybase', async () => {
+  const sheet = await openPage(SHEET);
+  // Not to be read until the user says so: the dot on the icon asks.
+  const asked = await waitFor(`chrome.tabs.sendMessage(${sheet.tabId}, { type: 'whisky:get' }).then((r) => r && r.source === 'sheets' && r)`, worker);
+  expect(asked.error, 'notallowed', 'not read without consent');
+  expect(await waitFor(`marks.get(${sheet.tabId})`, worker), 'ask', 'dot on the icon');
+  // The dot without automatic checking: declarative rules, a plain icon for the sheets chosen for.
+  const rules = `new Promise((r) => chrome.declarativeContent.onPageChanged.getRules(r)).then((rs) => rs.map((r) => r.id + ' ' + r.conditions[0].pageUrl.urlMatches).join('; '))`;
+  expect(await waitFor(`${rules}.then((r) => r.includes('sheet-new') && r)`, worker), 'sheet-new ^https://docs\\.google\\.com/spreadsheets/(?:u/\\d+/)?d/', 'rule for new sheets');
+  await evaluate(`chrome.storage.local.set({ 'sheet:e2e-sheet': true })`, worker);
+  expect(await waitFor(`${rules}.then((r) => r.includes('sheet-decided') && 'ok')`, worker), 'ok', 'rule for the sheets chosen for');
+  expect(await evaluate(`${rules}.then((r) => r.split('; ').find((x) => x.startsWith('sheet-decided')))`, worker), 'sheet-decided ^https://docs\\.google\\.com/spreadsheets/(?:u/\\d+/)?d/(?:e2e-sheet)(?:[/?#]|$)', 'enabled sheet in it');
+  const result = await waitFor(`chrome.tabs.sendMessage(${sheet.tabId}, { type: 'whisky:get' }).then((r) => r && r.source === 'sheets' && !r.error && r)`, worker);
+  expect(result.status, 'whisky', 'detection');
+  expect(result.whisky.distillery, 'Inchgower', 'distillery');
+  expect(result.whisky.abv, 44.5, 'ABV, from the column headed ABV');
+  expect(result.url, `${SHEET.split('#')[0]}#gid=0&range=A3%3AE3`, 'address for the cells');
+  const lookup = await waitFor(`chrome.storage.session.get('lookup:${sheet.tabId}').then((r) => { const l = r['lookup:${sheet.tabId}']; return l && l.state !== 'searching' && l; })`, worker, 20000);
+  expect(lookup && lookup.state, 'match', 'lookup');
+  expect(lookup.match.id, '233907', 'match');
+  const stored = await evaluate(`chrome.storage.local.get(null).then((all) => Object.keys(all).filter((k) => k.includes('docs.google.com')))`, worker);
+  expect(stored.length, 0, 'nothing stored for the sheet as a page');
+
+  // A Whiskybase link in the cells: that bottle, without a search.
+  await evaluate(`document.getElementById('t-name-box').value = 'A4:E4'`, sheet.session);
+  const linked = await detection(sheet.tabId);
+  expect(linked.whisky.wbId, '233907', 'Whiskybase ID');
+  expect(linked.reasons[0].points, 10, 'points for the Whiskybase ID');
+  const byId = await waitFor(`chrome.storage.session.get('lookup:${sheet.tabId}').then((r) => { const l = r['lookup:${sheet.tabId}']; return l && l.byId && l.state !== 'searching' && l; })`, worker, 20000);
+  expect(byId && byId.state, 'match', 'lookup by ID');
+  expect(byId.match.text, 'Inchgower Madeira Finish MM', 'name from the bottle page');
+
+  // A whole row: its Whiskybase link settles it, as text or as a link on a cell.
+  for (const row of ['7:7', '8:8']) {
+    await evaluate(`document.getElementById('t-name-box').value = '${row}'`, sheet.session);
+    expect((await detection(sheet.tabId)).whisky.wbId, '233907', `Whiskybase ID in row ${row}`);
+  }
+
+  // Several bottles.
+  await evaluate(`document.getElementById('t-name-box').value = 'A5:E6'`, sheet.session);
+  const several = await detection(sheet.tabId);
+  expect(several.status === 'none' && several.multiple, true, 'several bottles');
+
+  // A Whiskybase link elsewhere in the row counts; the other cells not selected don't.
+  await evaluate(`document.getElementById('t-name-box').value = 'A10:B10'`, sheet.session);
+  const elsewhere = await detection(sheet.tabId);
+  expect(elsewhere.whisky.wbId, '233907', 'Whiskybase link in a cell not selected');
+  expect(JSON.stringify(elsewhere).includes('Lagavulin'), false, 'nothing else from cells not selected');
+
+  // The Distillery column, for a known distillery or not.
+  for (const [row, name] of [['A11:D11', 'Jura'], ['A12:D12', 'Lochlea']]) {
+    await evaluate(`document.getElementById('t-name-box').value = '${row}'`, sheet.session);
+    expect((await detection(sheet.tabId)).whisky.distillery, name, `distillery in ${row}`);
+  }
+
+  // Headings below a title: found in the top rows, remembered, and checked
+  // again (rows 1 to 4) the next time, when a row above them has gone.
+  await evaluate(`location.hash = 'gid=7'; document.getElementById('t-name-box').value = 'A5:C5'`, sheet.session);
+  const titled = await detection(sheet.tabId);
+  expect(`${titled.labelsAt} ${titled.whisky.abv}`, 'A4:C4 54.2', 'headings in row 4');
+  expect(await evaluate(`chrome.storage.local.get('sheetHeadings:e2e-sheet:7').then((r) => r['sheetHeadings:e2e-sheet:7'])`, worker), 4, 'remembered');
+  SHEET_GRIDS[7] = { 1: SHEET_GRIDS[7][1], 3: SHEET_GRIDS[7][4], 4: SHEET_GRIDS[7][5], 5: SHEET_GRIDS[7][6] };
+  sheetRequests.length = 0;
+  const moved = await detection(sheet.tabId);
+  expect(`${moved.labelsAt} ${moved.whisky.abv}`, 'A3:C3 43', 'headings now in row 3');
+  expect(sheetRequests.filter((r) => r.startsWith('7:A1')).join(' '), '7:A1:C4', 'rows 1 to 4 read');
+  expect(await evaluate(`chrome.storage.local.get('sheetHeadings:e2e-sheet:7').then((r) => r['sheetHeadings:e2e-sheet:7'])`, worker), 3, 'remembered again');
+  await evaluate(`location.hash = 'gid=0'`, sheet.session);
+
+  // Copied cells (Ctrl+C) come with their links, and are looked up straight away.
+  await evaluate(`(() => {
+    document.getElementById('t-name-box').value = 'C9';
+    const data = new DataTransfer();
+    data.setData('text/plain', 'Inchgower MM');
+    data.setData('text/html', '<google-sheets-html-origin><table><tr><td><a href="https://www.whiskybase.com/whiskies/whisky/233907/inchgower">Inchgower MM</a></td></tr></table>');
+    document.body.dispatchEvent(new ClipboardEvent('copy', { clipboardData: data, bubbles: true }));
+  })()`, sheet.session);
+  const copied = await waitFor(`chrome.storage.session.get('lookup:${sheet.tabId}').then((r) => { const l = r['lookup:${sheet.tabId}']; return l && l.pageUrl.endsWith('range=C9') && l.state === 'match' && l; })`, worker, 20000);
+  expect(copied && copied.match.id, '233907', 'copied cells looked up');
+  expect((await detection(sheet.tabId)).range, 'C9', 'the copy stands for the selection');
+
+  // The busy glass in the toolbar icon, drawn in the worker.
+  expect(await evaluate(`(() => { const i = drawIcon(60, 'whisky'); return i[16].width === 16 && i[32].width === 32; })()`, worker), true, 'icons drawn');
+  expect(await evaluate(`marks.get(${sheet.tabId})`, worker), undefined, 'no mark next to WB');
+  expect(await evaluate(`(async () => { startBusy(${sheet.tabId}); await new Promise((r) => setTimeout(r, 300)); const on = busyTabs.has(${sheet.tabId}); stopBusy(${sheet.tabId}); return on && !busyTabs.has(${sheet.tabId}); })()`, worker), true, 'busy on and off');
+
+  // The popup says where the bottle came from.
+  const popup = await openPage(await evaluate(`chrome.runtime.getURL('popup/popup.html')`, worker));
+  await waitFor(`document.readyState === 'complete'`, popup.session);
+  await evaluate(`chrome.tabs.query = async () => [{ id: ${sheet.tabId}, url: ${JSON.stringify(SHEET)} }]; scan(false)`, popup.session);
+  expect(await waitFor(`document.getElementById('parsed-title').textContent === 'Whisky information from sheet' && document.querySelector('.wb-id') && 'ok'`, popup.session), 'ok', 'popup');
+  expect(await evaluate(`document.getElementById('sheet-cells').textContent`, popup.session), 'Cells read from the sheet: C9 (column headings: C1). CSV data', 'cells in the details');
+  const csv = await evaluate(`new Promise((resolve) => {
+    navigator.clipboard.writeText = async (text) => resolve(text);
+    document.querySelector('.csv-data').click();
+  })`, popup.session);
+  expect(csv, '"Bottler"\n"Inchgower MM"', 'CSV data copied');
+  expect(await evaluate(`document.querySelector('.wb-details p').textContent`, popup.session), 'The Whiskybase ID is in the selected cells, so there was nothing to search for.', 'match details');
+  // One empty cell (Sheets always has one selected): asks for a selection.
+  await evaluate(`document.getElementById('t-name-box').value = 'B2'`, sheet.session);
+  await evaluate(`scan(true)`, popup.session);
+  expect(await waitFor(`document.getElementById('parsed-title').textContent === 'Select cells to start analysis of whisky information' && 'ok'`, popup.session), 'ok', 'popup asks for a selection');
+  expect(await evaluate(`getComputedStyle(document.getElementById('status')).borderLeftStyle === 'none' && !document.getElementById('status').textContent.includes('Ctrl+C') && !document.getElementById('sheet-tip').hidden`, popup.session), true, 'hint as plain text, the Ctrl+C tip below it');
+  await evaluate(`document.getElementById('t-name-box').value = 'C9'`, sheet.session);
+  await evaluate(`scan(true)`, popup.session);
+  await waitFor(`document.querySelector('.wb-id') && 'ok'`, popup.session);
+
+  // Disabled in the popup: not read any more, until enabled again there.
+  const shown = (id) => `!document.getElementById('${id}').hidden`;
+  expect(await evaluate(`${shown('sheet-disable')} && !${shown('sheet-consent')} && ${shown('sheet-tip')}`, popup.session), true, 'link to disable, no button, the Ctrl+C tip');
+  await evaluate(`document.getElementById('sheet-disable').click()`, popup.session);
+  expect(await waitFor(`chrome.storage.local.get('sheet:e2e-sheet').then((r) => r['sheet:e2e-sheet'] === false && 'off')`, worker), 'off', 'disabled for this sheet');
+  expect((await detection(sheet.tabId)).error, 'notallowed', 'not read once disabled');
+  expect(await waitFor(`${shown('sheet-consent')} && !${shown('sheet-disable')} && !document.getElementById('sheet-enable').checked && document.getElementById('status').hidden && document.getElementById('parsed-title').textContent === 'Whisky information from Google Sheets' && 'ok'`, popup.session), 'ok', 'popup offers the button again');
+  expect(await evaluate(`marks.get(${sheet.tabId})`, worker), undefined, 'no dot once disabled');
+  expect(await evaluate(`${shown('sheet-copy')} && !${shown('notice-auto')}`, popup.session), true, 'Ctrl+C in the explanation, no banner');
+  // Without automatic checking: no Ctrl+C, until the banner turns it on.
+  await evaluate(`chrome.storage.local.set({ autoCheck: false })`, worker);
+  await evaluate(`scan(true)`, popup.session);
+  expect(await waitFor(`${shown('sheet-consent')} && !${shown('sheet-copy')} && !${shown('notice-auto')} && 'ok'`, popup.session), 'ok', 'no Ctrl+C, no banner');
+  await evaluate(`document.getElementById('sheet-enable').click()`, popup.session);
+  expect(await waitFor(`chrome.storage.local.get('sheet:e2e-sheet').then((r) => r['sheet:e2e-sheet'] === true && 'on')`, worker), 'on', 'enabled with the button');
+  expect(await waitFor(`!${shown('sheet-consent')} && ${shown('sheet-disable')} && document.querySelector('.wb-id') && 'ok'`, popup.session), 'ok', 'popup reads the cells once enabled');
+  expect(await evaluate(`${shown('notice-auto')} && ${shown('notice-auto-sheets')} && !${shown('sheet-tip')}`, popup.session), true, 'banner, with Ctrl+C');
+  await evaluate(`chrome.storage.local.set({ autoCheck: true })`, worker);
+  await evaluate(`chrome.storage.local.remove('sheet:e2e-sheet')`, worker);
+  await evaluate(`chrome.tabs.remove(${popup.tabId})`, worker);
 });
 
 console.log(failures ? `\n${failures} failed` : '\nAll browser tests passed');

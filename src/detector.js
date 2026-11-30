@@ -55,7 +55,7 @@
     'Glen Elgin', 'Glen Garioch', 'Glen Grant', 'Glen Keith', 'Glen Moray', 'Glen Ord', 'Glen Scotia',
     'Glen Spey', 'Glenallachie', 'Glenburgie', 'Glencadam', 'GlenDronach', 'Glendullan', 'Glenfarclas',
     'Glenfiddich', 'Glenglassaugh', 'Glengoyne', 'Glenkinchie', 'Glenlivet', 'Glenlossie', 'Glenmorangie',
-    'Glenrothes', 'Glentauchers', 'Glenturret', 'Glengyle', 'Highland Park', 'Inchgower', 'Isle of Jura',
+    'Glenrothes', 'Glentauchers', 'Glenturret', 'Glengyle', 'Highland Park', 'Inchgower', 'Isle of Jura', 'Jura',
     'Kilchoman', 'Kingsbarns', 'Knockando', 'Knockdhu', 'Lagavulin', 'Laphroaig',
     'Linkwood', 'Littlemill', 'Loch Lomond', 'Longmorn', 'Macallan', 'Macduff',
     'Mannochmore', 'Miltonduff', 'Mortlach', 'Oban', 'Pulteney',
@@ -973,6 +973,8 @@
       specText: [specText(doc), ...inline.map(([k, v]) => `${k}: ${v}`)].join('\n'),
       specPairs: [...specPairs(doc), ...inline],
       bodyText: textOf(doc.body, 30000),
+      // A labelled "Distillery" that needn't be a known one (a Google Sheet's column).
+      trustDistillery: !!opts.trustDistillery,
     };
   }
 
@@ -1003,7 +1005,9 @@
     const nameDistillery = matchDistillery(nameText) || (subBrand && subBrand.distillery);
     // Auction sites often have a generic heading ("Submit your bid for item #…")
     // and give the distillery only in a labelled "Distillery:" field.
-    const specDistillery = nameDistillery ? null : pairField(s.specPairs, DISTILLERY_KEY_RE, matchDistillery);
+    const knownSpecDistillery = nameDistillery ? null : pairField(s.specPairs, DISTILLERY_KEY_RE, matchDistillery);
+    const specDistillery =
+      knownSpecDistillery || (!nameDistillery && s.trustDistillery && pairField(s.specPairs, DISTILLERY_KEY_RE)) || null;
     const bottlerInName = matchBottler(nameText);
     const siteBottler = matchBottler(s.siteName);
     // The Society's bottles give no distillery, only their code ("12.82" is
@@ -1019,7 +1023,7 @@
       const via = subBrand && !matchDistillery(nameText) ? ` (via brand ${subBrand.brand})` : '';
       context += add(3, `Known distillery/brand in name: ${distillery}${via}`);
     } else if (specDistillery) {
-      context += add(3, `Known distillery in product details: ${distillery}`);
+      context += add(3, knownSpecDistillery ? `Known distillery in product details: ${distillery}` : `Distillery in its own column: ${distillery}`);
     } else if (smwsCode) {
       context += add(3, `Distillery from the SMWS code ${smwsCode.code}: ${distillery}`);
     }

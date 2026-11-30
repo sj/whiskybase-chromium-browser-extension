@@ -18,6 +18,7 @@ const D = require('../src/detector.js');
 const WB = require('../src/whiskybase.js');
 const SMWS = require('../src/smws.js');
 const KP = require('../src/known-pages.js');
+const SC = require('../src/sheets.js');
 const { changelogSection, releaseNotes, CHANGELOG_URL } = await import('../scripts/release-notes.mjs');
 
 let failures = 0;
@@ -158,7 +159,109 @@ check('SmwsCodes.isSmwsSite: smws.com and its subdomains only', () => {
 check('the popup and automatic checking load the same content scripts', () => {
   const files = (f) => readFileSync(join(here, '..', f), 'utf8').match(/\[('src\/detector\.js'[^\]]*)\]/)[1];
   assert.equal(files('popup/popup.js'), files('src/background.js'));
-  assert.match(files('src/background.js'), /'src\/smws\.js', 'src\/content\.js'/);
+  assert.match(files('src/background.js'), /'src\/smws\.js', 'src\/sheets\.js', 'src\/content\.js'/);
+});
+
+// ---------------------------------------------------------------------------
+console.log('\nGoogle Sheets');
+
+check('SheetCells.isSheet / sheetInfo: the spreadsheet and the sheet in it', () => {
+  assert.ok(SC.isSheet('https://docs.google.com/spreadsheets/d/abc_D-1/edit#gid=5'));
+  assert.ok(SC.isSheet('https://docs.google.com/spreadsheets/u/1/d/abc/edit'));
+  assert.ok(!SC.isSheet('https://docs.google.com/document/d/abc/edit') && !SC.isSheet('https://example.com/spreadsheets/d/abc'));
+  assert.deepEqual(SC.sheetInfo('https://docs.google.com/spreadsheets/d/abc/edit?gid=3#gid=5'), { id: 'abc', gid: '5' });
+  assert.deepEqual(SC.sheetInfo('https://docs.google.com/spreadsheets/d/abc/edit?gid=3'), { id: 'abc', gid: '3' });
+  assert.deepEqual(SC.sheetInfo('https://docs.google.com/spreadsheets/d/abc/edit'), { id: 'abc', gid: '0' });
+});
+check('SheetCells.parseRange: cells, whole rows and columns, as the name box shows them', () => {
+  assert.deepEqual(SC.parseRange('B3'), { c0: 2, c1: 2, r0: 3, r1: 3 });
+  assert.deepEqual(SC.parseRange('F5:B3'), { c0: 2, c1: 6, r0: 3, r1: 5 });
+  assert.deepEqual(SC.parseRange('AA10:AB10'), { c0: 27, c1: 28, r0: 10, r1: 10 });
+  assert.deepEqual(SC.parseRange('3:3'), { c0: null, c1: null, r0: 3, r1: 3 });
+  assert.deepEqual(SC.parseRange('B:B'), { c0: 2, c1: 2, r0: null, r1: null });
+  assert.equal(SC.parseRange('MyBottles'), null);
+});
+check('SheetCells.labelRange: column headings for a row, row labels for a column', () => {
+  assert.deepEqual(SC.labelRange('B3:F3'), { along: 'row', range: 'B1:F1' });
+  assert.deepEqual(SC.labelRange('C7'), { along: 'row', range: 'C1:C1' });
+  assert.deepEqual(SC.labelRange('3:3'), { along: 'row', range: '1:1' });
+  assert.deepEqual(SC.labelRange('C2:C9'), { along: 'column', range: 'A2:A9' });
+  assert.equal(SC.labelRange('B1:F1'), null, 'the headings themselves');
+  assert.equal(SC.labelRange('A2:A9'), null, 'the labels themselves');
+  assert.equal(SC.labelRange('B3:F4'), null, 'rows and columns');
+});
+check('SheetCells.headingRows / headingRange / headingRow / wholeRows', () => {
+  assert.equal(SC.headingRows('B6:D6', 10), 'B1:D5', 'rows above the cells only');
+  assert.equal(SC.headingRows('B12:D12', 4), 'B1:D4');
+  assert.equal(SC.headingRows('7:7', 10), '1:6', 'a whole row');
+  assert.equal(SC.headingRows('B3:D4', 10), null, 'rows and columns');
+  assert.equal(SC.headingRange('B9:D9', 4), 'B4:D4');
+  const rows = [{ n: 1, cells: ['My collection', '', ''] }, { n: 2, cells: ['', 'Name', ''] }, { n: 3, cells: ['Distillery', 'Name', ''] }];
+  assert.equal(SC.headingRow(rows, ['Ardbeg', '10', '46']).n, 3, 'the first with headings for most cells');
+  assert.equal(SC.headingRow(rows, ['', '10', '']).n, 2, 'only the cells that hold something count');
+  assert.equal(SC.headingRow([{ n: 1, cells: ['12', '46', ''] }], ['Ardbeg', '10', '46']), null, 'numbers are no headings');
+  assert.equal(SC.wholeRows('B3:D3'), '3:3');
+  assert.equal(SC.wholeRows('B3:D5'), '3:5');
+  assert.equal(SC.wholeRows('B3:B9'), null, 'cells in a column: one bottle per column');
+});
+check('Detector: Jura by its short name, Isle of Jura by its full one', () => {
+  assert.equal(D.matchDistillery('Jura 10 Year Old Origin'), 'Jura');
+  assert.equal(D.matchDistillery('Isle of Jura 1999'), 'Isle of Jura');
+});
+check('SheetCells.parseCsv / parseTsv', () => {
+  assert.deepEqual(SC.parseCsv('"a","b, c"\n"say ""hi""","line\nbreak"\n'), [['a', 'b, c'], ['say "hi"', 'line\nbreak']]);
+  assert.deepEqual(SC.parseCsv('"x",""'), [['x', '']]);
+  assert.deepEqual(SC.parseTsv('a\tb\r\nc\td\n'), [['a', 'b'], ['c', 'd']]);
+});
+check('SheetCells.sheetAllowed: off until enabled for the sheet', () => {
+  assert.deepEqual(SC.sheetAllowed({}, 'a'), { allowed: false, decided: false }, 'off by default');
+  assert.deepEqual(SC.sheetAllowed({ 'sheet:a': true }, 'a'), { allowed: true, decided: true });
+  assert.deepEqual(SC.sheetAllowed({ 'sheet:a': false }, 'a'), { allowed: false, decided: true }, 'disabled again');
+  assert.deepEqual(SC.sheetAllowed({ 'sheet:b': true }, 'a'), { allowed: false, decided: false });
+});
+check('SheetCells.toCsv: the headings, or the labels, with the cells read', () => {
+  assert.equal(SC.toCsv({ rows: [['Ardbeg', '10 "Ten"', '', '']], labels: ['Distillery', 'Name', '', ''] }), '"Distillery","Name"\n"Ardbeg","10 ""Ten"""');
+  assert.equal(SC.toCsv({ rows: [['Bowmore'], ['18']], labels: ['Distillery', 'Age'], along: 'column' }), '"Distillery","Bowmore"\n"Age","18"');
+  assert.equal(SC.toCsv({ rows: [['Lagavulin', '16']] }), '"Lagavulin","16"');
+});
+check('SheetCells.whiskybaseIds: links and WB IDs, once each', () => {
+  assert.deepEqual(SC.whiskybaseIds('https://www.whiskybase.com/whiskies/whisky/233907/inchgower and WB233907'), ['233907']);
+  assert.deepEqual(SC.whiskybaseIds('WB 1290, wb12'), ['1290', '12']);
+  assert.deepEqual(SC.whiskybaseIds('SWB123 and https://example.com/WB99'), []);
+  assert.deepEqual(SC.whiskybaseIds('WB 87.5 and WB 88,2'), [], 'ratings');
+  assert.deepEqual(SC.whiskybaseIds('WB12 https://www.whiskybase.com/whiskies/whisky/1290/x'), ['1290'], 'a link before an ID');
+  assert.deepEqual(SC.whiskybaseIds('https://www.google.com/url?q=https%3A%2F%2Fwww.whiskybase.com%2Fwhiskies%2Fwhisky%2F42'), ['42'], 'encoded');
+});
+check('SheetCells.analyse: a row with headings as a page for the detector', () => {
+  const a = SC.analyse({
+    rows: [['Ardbeg', 'Uigeadail', '54.2', '70', '€ 75', '2023-04-01']],
+    labels: ['Distillery', 'Name', 'ABV', 'Size', 'Price', 'Bought on'],
+  });
+  assert.equal(a.multiple, false);
+  assert.equal(a.wbId, null);
+  assert.match(a.html, /<h1>Ardbeg Uigeadail<\/h1>/);
+  assert.match(a.html, /<th>ABV<\/th><td>54.2%<\/td>/);
+  assert.match(a.html, /<th>Size<\/th><td>70 cl<\/td>/);
+  assert.doesNotMatch(a.html, /75|2023/, 'what the collection paid, and when, is left out');
+});
+check('SheetCells.analyse: without headings, every cell in turn; a column with row labels', () => {
+  assert.match(SC.analyse({ rows: [['Lagavulin', '16', '43%']] }).html, /<h1>Lagavulin 16 43%<\/h1>/);
+  const col = SC.analyse({ rows: [['Bowmore'], ['18'], ['43']], labels: ['Distillery', 'Age', 'ABV'], along: 'column' });
+  assert.match(col.html, /<th>Age<\/th><td>18 years<\/td>/);
+  assert.match(col.html, /<th>ABV<\/th><td>43%<\/td>/);
+});
+check('SheetCells.analyse: several bottles, unless one Whiskybase ID names the bottle', () => {
+  assert.equal(SC.analyse({ rows: [['Ardbeg 10', 'x'], ['Lagavulin 16', 'y']] }).multiple, true);
+  const linked = SC.analyse({ rows: [['Talisker 10', 'https://www.whiskybase.com/whiskies/whisky/1290/talisker']] });
+  assert.equal(linked.multiple, false);
+  assert.equal(linked.wbId, '1290');
+  assert.doesNotMatch(linked.html, /whiskybase\.com/, 'links say nothing to the detector');
+  assert.equal(SC.analyse({ rows: [['Ardbeg']], extra: '=HYPERLINK("https://www.whiskybase.com/whiskies/whisky/42", "x")' }).wbId, '42');
+  const two = ['https://www.whiskybase.com/whiskies/whisky/1/a', 'https://www.whiskybase.com/whiskies/whisky/2/b'];
+  assert.equal(SC.analyse({ rows: [['Ardbeg', ...two]] }).wbId, '1', 'one row: its first link');
+  assert.equal(SC.analyse({ rows: [['Ardbeg', two[0]], ['Lagavulin', two[1]]] }).multiple, true, 'several rows, several links');
+  const wide = [...Array(60).fill(''), two[1]];
+  assert.equal(SC.analyse({ rows: [wide] }).wbId, '2', 'a link beyond the columns read');
 });
 
 // ---------------------------------------------------------------------------
@@ -591,6 +694,12 @@ check('search results: photo, rating, unrated and placeholder photos', () => {
   assert.equal(byId['257372'].photo, null, 'default placeholder photo is dropped');
 });
 
+check('bottle page: the bottle\'s name, for a Whiskybase ID found in a sheet', () => {
+  const page = (f) => WB.analyseBottleHtml(readFileSync(join(here, 'fixtures', 'whiskybase', f), 'utf8'));
+  assert.equal(page('masterofmalt.com-inchgower-murray-mcdavid-whiskybase-bottle-page.html').name, 'Inchgower Madeira Finish MM');
+  assert.equal(page('hedonism-glendronach-14yo-boynsmill-house-whiskybase-bottle-page-WB292924.html').name, 'Glendronach 14-year-old');
+  assert.equal(page('challenge.html').name, null);
+});
 check('bottle page: rating and number of reviews', () => {
   const html = readFileSync(join(here, 'fixtures', 'whiskybase/masterofmalt.com-inchgower-murray-mcdavid-whiskybase-bottle-page.html'), 'utf8');
   const d = WB.analyseBottleHtml(html);

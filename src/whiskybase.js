@@ -210,6 +210,7 @@
     html = String(html || '');
     const out = {
       challenge: analyseSearchHtml(html).challenge,
+      name: null,
       rating: null,
       reviews: null,
       photo: null,
@@ -236,6 +237,8 @@
       } catch (e) {
         continue;
       }
+      const product = [].concat(data || []).find((d) => d && /product/i.test(d['@type']) && d.name);
+      if (product && !out.name) out.name = clean(decodeEntities(product.name));
       const agg = find(data);
       if (agg && out.rating == null) {
         out.rating = num(agg.ratingValue) ? Math.round(num(agg.ratingValue) * 100) / 100 : null;

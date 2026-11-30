@@ -43,13 +43,28 @@ function showStatus(cls, title, detail) {
 
 function render(result) {
   const { status, whisky, reasons } = result;
-  showStatus(status, STATUS_TEXT[status], `Confidence: ${Math.round(result.confidence * 100)}%`);
-  $('parsed-title').textContent = status === 'none' ? 'No whisky information detected' : 'Whisky information detected';
+  const sheet = result.source === 'sheets';
+  const statusText = sheet && status === 'none' ? 'No whisky bottle in the selected cells' : STATUS_TEXT[status];
+  showStatus(status, statusText, `Confidence: ${Math.round(result.confidence * 100)}%`);
+  // In Google Sheets, one cell is always selected: nothing in it is taken for no selection yet.
+  const cell = sheet && SheetCells.parseRange(result.range || '');
+  const unselected = sheet && status === 'none' && !result.multiple &&
+    (result.error === 'noselection' || (!result.error && cell && cell.c0 != null && cell.c0 === cell.c1 && cell.r0 === cell.r1));
+  $('parsed-title').textContent = unselected
+    ? 'Select cells to start analysis of whisky information'
+    : sheet
+      ? status === 'none' && !result.multiple && !result.error ? 'No whisky information in the selected cells' : 'Whisky information from sheet'
+      : status === 'none' ? 'No whisky information detected' : 'Whisky information detected';
   // A detected bottle speaks for itself; otherwise the box asks for feedback (and, when
   // nothing was found, the heading already says so).
   $('status').hidden = status === 'whisky';
   const here = link(`${README_URL}#did-your-bottle-not-get-detected-on-a-page`, 'here');
-  if (status === 'none' && result.listing) {
+  if (sheet && result.error === 'notallowed') {
+    $('parsed-title').textContent = 'Whisky information from Google Sheets'; // the full width, with nothing beside it
+    $('status').hidden = true; // the button above says it all
+  } else if (sheet && status === 'none') {
+    $('status').replaceChildren(sheetHint(result));
+  } else if (status === 'none' && result.listing) {
     // Most likely the first page tried: a shop's or auction's list of bottles.
     $('status').replaceChildren(
       'This page seems to show multiple whiskies. Right-click on a particular bottle to identify it, or open a page for a specific bottle to see more information about that whisky.'
@@ -79,6 +94,19 @@ function render(result) {
   }
   table.hidden = table.rows.length === 0;
 
+  // In Google Sheets: which cells were read, and where their labels came from.
+  const where = sheet && result.range && SheetCells.labelRange(result.range);
+  if (where && result.labelsAt) where.range = result.labelsAt; // the headings may be further down than row 1
+  $('sheet-cells').replaceChildren();
+  if (sheet && result.range) {
+    $('sheet-cells').append(
+      `Cells read from the sheet: ${result.range}` +
+        (where ? ` (${where.along === 'row' ? 'column headings' : 'row labels'}: ${where.range.replace(/^([A-Z]+\d+):\1$/, '$1')})` : '')
+    );
+    if (result.sheetData) $('sheet-cells').append('. ', csvCopy(SheetCells.toCsv(result.sheetData)));
+  }
+  $('sheet-cells').hidden = !$('sheet-cells').childNodes.length;
+
   const list = $('reasons');
   list.replaceChildren();
   for (const r of reasons) {
@@ -92,9 +120,20 @@ function render(result) {
   $('no-reasons').hidden = reasons.length > 0;
   $('accept').textContent = `${result.status === 'whisky' ? 'Accepted' : 'Not accepted'}: scored ${result.score} points.`;
   $('accept').hidden = !reasons.length;
-  $('why').hidden = false;
+  $('why').hidden = result.error === 'notallowed';
 
   renderWhiskybase();
+}
+
+// In Google Sheets: what to select instead (content.js reads the selected cells).
+function sheetHint(result) {
+  if (result.error === 'nocells') {
+    return 'The selected cells could not be read from this spreadsheet. Copy them (Ctrl+C) instead, and click the extension’s icon again.';
+  }
+  if (result.multiple) {
+    return 'The selected cells seem to describe several bottles. Select the cells of one bottle (one row of your collection, say), or a cell with its Whiskybase link or ID.';
+  }
+  return 'Select the cells that describe one bottle (its distillery or name, age, strength and so on), or a cell with its Whiskybase link or ID, and click the extension’s icon again.';
 }
 
 // --- Whiskybase lookup ------------------------------------------------------
@@ -155,6 +194,17 @@ function copyButton(text, label, glyph = COPY_ICON) {
   return button;
 }
 
+// "CSV data", and the button beside it, copy the cells read from the sheet.
+function csvCopy(csv) {
+  const button = copyButton(csv, 'Copy CSV data obtained from Google Sheet to clipboard');
+  const text = el('a', { href: '#', className: 'csv-data', title: button.title }, 'CSV data');
+  text.addEventListener('click', (e) => {
+    e.preventDefault();
+    button.click();
+  });
+  return el('span', { className: 'csv-copy' }, text, button);
+}
+
 function candidateList(candidates) {
   const list = el('ol', { className: 'wb-list' });
   for (const r of candidates) {
@@ -181,19 +231,23 @@ function reasonList(reasons) {
 function matchDetails(lk) {
   const [best] = lk.candidates;
   const body = el('div', {});
-  body.append(
-    el(
-      'p',
-      {},
-      `Searched for “${lk.query}” (`,
-      link(lk.searchUrl, `${lk.total} ${lk.total === 1 ? 'result' : 'results'}`),
-      `${lk.cached ? ', cached' : ''}). Match `,
-      link(best.url, Whiskybase.displayId(best.id)),
-      ':'
-    ),
-    reasonList(best.reasons),
-    el('p', {}, `Accepted: scored ${best.score} points.`)
-  );
+  if (lk.byId) {
+    body.append(el('p', {}, 'The Whiskybase ID is in the selected cells, so there was nothing to search for.'));
+  } else {
+    body.append(
+      el(
+        'p',
+        {},
+        `Searched for “${lk.query}” (`,
+        link(lk.searchUrl, `${lk.total} ${lk.total === 1 ? 'result' : 'results'}`),
+        `${lk.cached ? ', cached' : ''}). Match `,
+        link(best.url, Whiskybase.displayId(best.id)),
+        ':'
+      ),
+      reasonList(best.reasons),
+      el('p', {}, `Accepted: scored ${best.score} points.`)
+    );
+  }
   if (lk.match.detailsNote) body.append(el('p', {}, lk.match.detailsNote));
   if (lk.match.photoNote) body.append(el('p', {}, lk.match.photoNote));
   if (lk.candidates.length > 1) {
@@ -264,7 +318,8 @@ function renderWhiskybase() {
   $('wb-foot').replaceChildren();
   // Not searched automatically, "Find on Whiskybase" takes its place until it has been tried;
   // after a failed search, "Search on Whiskybase" does.
-  const auto = r.status === 'whisky' && r.confidence >= 0.9;
+  // In Google Sheets, any whisky in the cells the user picked (as background.js).
+  const auto = r.source === 'sheets' ? r.status !== 'none' : r.status === 'whisky' && r.confidence >= 0.9;
   $('wb-run').hidden = lk
     ? lk.state === 'blocked' || lk.state === 'waiting' || (lk.state === 'error' && !!lk.query)
     : !auto;
@@ -409,7 +464,7 @@ async function detection(tabId, rescan) {
   } catch (e) {
     // Not loaded yet (or left over from before the extension was reloaded).
   }
-  await chrome.scripting.executeScript({ target: { tabId }, files: ['src/detector.js', 'src/smws.js', 'src/content.js'] });
+  await chrome.scripting.executeScript({ target: { tabId }, files: ['src/detector.js', 'src/smws.js', 'src/sheets.js', 'src/content.js'] });
   return ask();
 }
 
@@ -511,6 +566,14 @@ async function scan(rescan) {
     $('status').textContent = 'You’re looking at Whiskybase — no more information to show.';
     return;
   }
+  // In Google Sheets, the selected cells are fetched from the spreadsheet first,
+  // if the user has enabled the analysis for this sheet.
+  if (await showSheetConsent(tab.url || '')) {
+    $('parsed-title').textContent = 'Whisky information from sheet';
+    $('status').hidden = false;
+    $('status').className = 'status status-loading';
+    $('status').textContent = 'Fetching data from Google Sheets to potentially identify whisky bottle information…';
+  }
   try {
     currentResult = await detection(tab.id, rescan);
     const menu = !rescan && (await takeMenuClick(tab.id));
@@ -530,6 +593,45 @@ async function scan(rescan) {
   }
 }
 
+// --- Google Sheets ------------------------------------------------------------
+// The extension only reads the cells of the sheets the user enables it for
+// (sheet:<id>): with the button here, which a link in the footer undoes. See
+// sheets.js and content.js.
+
+let consentSheet = null;
+let sheetEnabled = null; // in Google Sheets: whether the analysis is on for the sheet
+
+/**
+ * Shows the button or the link for the sheet in the tab; whether the extension
+ * may read it. Ctrl+C (⌘C) is only heard with automatic checking on: the
+ * explanation and a tip mention it then, and the banner for it otherwise.
+ */
+async function showSheetConsent(url) {
+  consentSheet = SheetCells.isSheet(url) ? SheetCells.sheetInfo(url).id : null;
+  const key = consentSheet && SheetCells.consentKey(consentSheet);
+  const { allowed } = consentSheet ? SheetCells.sheetAllowed(await chrome.storage.local.get(key), consentSheet) : {};
+  sheetEnabled = consentSheet ? !!allowed : null;
+  const auto = await autoCheckOn();
+  $('sheet-consent').hidden = !consentSheet || allowed;
+  $('sheet-enable').checked = false;
+  $('sheet-copy').hidden = !auto;
+  $('sheet-tip').hidden = !consentSheet || !allowed || !auto;
+  $('sheet-disable').hidden = !consentSheet || !allowed;
+  const mac = /mac/i.test(navigator.userAgentData?.platform || navigator.platform || '');
+  for (const el of document.querySelectorAll('.copy-key')) el.textContent = mac ? '⌘C' : 'Ctrl+C';
+  showNotices();
+  return !!allowed;
+}
+
+async function setSheetAllowed(allowed) {
+  if (!consentSheet) return;
+  await chrome.storage.local.set({ [SheetCells.consentKey(consentSheet)]: allowed });
+  scan(true);
+}
+
+$('sheet-enable').addEventListener('change', () => setSheetAllowed(true));
+$('sheet-disable').addEventListener('click', () => setSheetAllowed(false));
+
 // --- Notices --------------------------------------------------------------------
 // The welcome page (settings-welcome/settings-welcome.js), also the options page, has the two steps
 // that make the extension visible and the setting for automatic checking. While
@@ -540,11 +642,17 @@ async function scan(rescan) {
 
 const ALL_SITES = ['http://*/*', 'https://*/*'];
 
-async function showNotices() {
+async function autoCheckOn() {
   const { autoCheck } = await chrome.storage.local.get('autoCheck');
+  return !!autoCheck && (await chrome.permissions.contains({ origins: ALL_SITES }));
+}
+
+async function showNotices() {
   const dismissed = await chrome.storage.session.get(['dismissed:notice-auto', 'dismissed:notice-pin']);
-  const on = !!autoCheck && (await chrome.permissions.contains({ origins: ALL_SITES }));
-  $('notice-auto').hidden = on || !!dismissed['dismissed:notice-auto'];
+  // On a sheet not enabled yet, the button to enable it is the one thing to do;
+  // once it is, the banner adds that automatic checking brings Ctrl+C along.
+  $('notice-auto').hidden = (await autoCheckOn()) || !!dismissed['dismissed:notice-auto'] || sheetEnabled === false;
+  $('notice-auto-sheets').hidden = !sheetEnabled;
   $('notice-pin').hidden = (await chrome.action.getUserSettings()).isOnToolbar || !!dismissed['dismissed:notice-pin'];
 }
 chrome.storage.onChanged.addListener((changes, area) => {

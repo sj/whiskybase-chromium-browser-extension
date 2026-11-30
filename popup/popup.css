@@ -6,6 +6,8 @@
   --ok: #2e7d32;
   --maybe: #c77700;
   --none: #777;
+  --accent: #8a4b14; /* the welcome page's buttons */
+  --accent-fg: #fff;
   color-scheme: light dark;
 }
 
@@ -18,6 +20,8 @@
     --ok: #66bb6a;
     --maybe: #ffb74d;
     --none: #9e9e9e;
+    --accent: #e0a060;
+    --accent-fg: #1f1a16;
   }
 }
 
@@ -57,14 +61,13 @@ button {
   cursor: pointer;
 }
 
-.status {
+/* Hints and errors (nothing found, select other cells, can't be read) are
+   plain text under the heading; only a verdict on a bottle gets a box. */
+.status-whisky,
+.status-possible {
   padding: 8px 10px;
   border-radius: 6px;
-  border-left: 4px solid var(--none);
-  background: color-mix(in srgb, var(--none) 10%, transparent);
-}
-.status-whisky {
-  border-color: var(--ok);
+  border-left: 4px solid var(--ok);
   background: color-mix(in srgb, var(--ok) 12%, transparent);
 }
 .status-possible {
@@ -112,6 +115,58 @@ summary {
   width: 36px;
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+.sheet-consent {
+  margin: 0 0 10px;
+}
+.sheet-consent p {
+  margin: 10px 0 0;
+}
+.sheet-consent p:first-child {
+  margin: 0;
+}
+/* As on the welcome page: a size smaller than the text above it. */
+.sheet-consent .fine-print {
+  font-size: 11px;
+  color: var(--muted);
+}
+/* The welcome page's button: a label around a checkbox that a click checks,
+   in the welcome page's brown. */
+.primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-weight: 600;
+  cursor: pointer;
+}
+.primary:hover {
+  filter: brightness(1.1);
+}
+.primary input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent-fg);
+  cursor: pointer;
+}
+.primary:has(input:focus-visible) {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+.sheet-tip {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.sheet-cells {
+  margin: 6px 0 0;
+}
+.csv-copy {
+  white-space: nowrap;
 }
 
 

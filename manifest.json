@@ -30,7 +30,8 @@
     "storage",
     "activeTab",
     "scripting",
-    "contextMenus"
+    "contextMenus",
+    "declarativeContent"
   ],
   "host_permissions": [
     "https://www.whiskybase.com/*",

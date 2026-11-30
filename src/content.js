@@ -35,6 +35,9 @@
   if (/(?:^|\.)whiskybase\.com$/i.test(location.hostname)) return;
   globalThis.__bottleLookupRuntime = chrome.runtime;
 
+  // In Google Sheets, the bottle is in the cells selected or copied instead.
+  if (globalThis.SheetCells && globalThis.SheetCells.isSheet(location.href)) return void watchSheet();
+
   const RESCAN_DELAY_MS = 800;
   const SETTLE_WINDOW_MS = 15000;
 
@@ -508,6 +511,222 @@
       return true;
     }
   });
+
+  // --- Google Sheets -----------------------------------------------------------
+  // The grid is drawn on a canvas, so the cells aren't in the page. The name box
+  // says which are selected, and the spreadsheet's gviz endpoint gives their
+  // values (fetched as the page's own address, with the user's access to the
+  // sheet). A copy (Ctrl+C) brings the cells along, links included: it is
+  // reported straight away, for the toolbar badge and a lookup, and stands for
+  // the selection while that stays the same. The column headings in row 1 (or
+  // the labels in column A) say what each cell is. See sheets.js.
+
+  function watchSheet() {
+    const S = globalThis.SheetCells;
+    let copied = null; // { range, result }
+
+    // Only for the sheets the user lets the extension read (sheets.js).
+    async function consent() {
+      const key = S.consentKey(S.sheetInfo(location.href).id);
+      try {
+        return S.sheetAllowed(await chrome.storage.local.get(key), S.sheetInfo(location.href).id);
+      } catch (e) {
+        return { allowed: false, decided: true }; // extension reloaded or removed
+      }
+    }
+
+    const nameBox = () => clean((document.querySelector('#t-name-box') || {}).value);
+    const formula = () => clean((document.querySelector('#t-formula-bar-input') || {}).innerText);
+
+    async function fetchRows(range) {
+      const res = await fetch(S.csvUrl(S.sheetInfo(location.href), range), { credentials: 'include' });
+      // Without access (or with downloads turned off for viewers), Google sends a page instead.
+      if (!res.ok || !/text\/csv/.test(res.headers.get('content-type') || '')) throw new Error(`HTTP ${res.status}`);
+      return S.parseCsv(await res.text());
+    }
+
+    // Cells from the sheet as a web page: their text as shown (the CSV would
+    // blank text in a column of numbers, a heading say, read with the rows
+    // below it) and their links (HYPERLINK, or Insert → Link), which Google
+    // may pass through google.com/url?q=. Each row with its number.
+    async function fetchTable(range) {
+      const res = await fetch(S.htmlUrl(S.sheetInfo(location.href), range), { credentials: 'include' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+      const href = (a) => {
+        try {
+          return new URL(a.getAttribute('href'), location.href).searchParams.get('q') || a.getAttribute('href');
+        } catch (e) {
+          return a.getAttribute('href');
+        }
+      };
+      return [...doc.querySelectorAll('tr')]
+        .map((tr) => ({ n: parseInt((tr.querySelector('th') || {}).textContent, 10), tds: [...tr.querySelectorAll('td')] }))
+        .filter((row) => row.n > 0)
+        .map(({ n, tds }) => ({
+          n,
+          // A merged cell stands for its first column; the others are empty.
+          cells: tds.flatMap((td) => [td.textContent, ...Array(Math.max(0, (td.colSpan || 1) - 1)).fill('')]),
+          links: tds.flatMap((td) => [...td.querySelectorAll('a[href]')].map(href)),
+        }));
+    }
+
+    // Everything in the cells' whole rows, selected or not, for a Whiskybase
+    // link or ID only (analyse takes nothing else from it); the selection's
+    // own links for cells in a column.
+    async function rowText(range) {
+      try {
+        const rows = await fetchTable(S.wholeRows(range) || range);
+        return rows.flatMap((r) => [...r.cells, ...r.links]).join('\n');
+      } catch (e) {
+        return '';
+      }
+    }
+
+    // The column headings: in row 1, unless that row has no heading for most
+    // of the selected cells; then in the first of the top 10 rows that has.
+    // A row found further down is remembered for the sheet (sheetHeadings:),
+    // and rows 1 up to it read the next time, in case a row above it has gone.
+    const HEADING_ROWS = 10;
+    async function labelsFor(range, cells) {
+      const where = S.labelRange(range);
+      if (!where) return { labels: [], along: 'row' };
+      try {
+        if (where.along === 'column') {
+          return { labels: (await fetchRows(where.range)).map((r) => r[0]), along: 'column', at: where.range };
+        }
+        const info = S.sheetInfo(location.href);
+        const key = `sheetHeadings:${info.id}:${info.gid}`;
+        const known = (await chrome.storage.local.get(key))[key] || 1;
+        let row = S.headingRow(await fetchTable(S.headingRows(range, known)), cells);
+        if (!row && known < HEADING_ROWS) row = S.headingRow(await fetchTable(S.headingRows(range, HEADING_ROWS)), cells);
+        const n = row ? row.n : 1;
+        if (n !== known) await (n === 1 ? chrome.storage.local.remove(key) : chrome.storage.local.set({ [key]: n }));
+        const labels = row ? row.cells : (await fetchTable(S.headingRange(range, 1)))[0]?.cells || [];
+        return { labels, along: 'row', at: S.headingRange(range, n) };
+      } catch (e) {
+        return { labels: [], along: 'row' };
+      }
+    }
+
+    // The detection for these cells, as the detector gives it for a page; the
+    // address names the cells, so that a lookup belongs to them.
+    function detectCells(range, rows, labels, extra) {
+      const info = S.sheetInfo(location.href);
+      const url = `${location.origin}${location.pathname}#gid=${info.gid}&range=${encodeURIComponent(range)}`;
+      const a = S.analyse({ rows, ...labels, extra });
+      // The cells as read, for the popup to offer as CSV.
+      const sheetData = { rows: rows.slice(0, 50), labels: labels.labels, along: labels.along };
+      const base = { url, source: 'sheets', range, labelsAt: labels.at || null, listing: false, canonical: null, sheetData };
+      if (a.multiple) {
+        return { ...base, status: 'none', multiple: true, confidence: 0, score: 0, whisky: {}, reasons: [] };
+      }
+      // The user's own Distillery column counts, even for a distillery the detector doesn't know.
+      const d = globalThis.WhiskyDetector.detect(new DOMParser().parseFromString(a.html, 'text/html'), { url, trustDistillery: true });
+      const result = { ...base, status: d.status, confidence: d.confidence, score: d.score, whisky: d.whisky, reasons: d.reasons };
+      if (a.wbId) {
+        // The sheet names the bottle on Whiskybase: nothing to guess. Its
+        // points are enough by themselves (the detector accepts 6).
+        result.whisky = { ...d.whisky, wbId: a.wbId };
+        result.status = 'whisky';
+        result.confidence = 1;
+        result.score = d.score + 10;
+        result.reasons = [{ points: 10, text: `Whiskybase ID in the cells: WB${a.wbId}` }, ...d.reasons];
+      }
+      return result;
+    }
+
+    function send(msg) {
+      try {
+        chrome.runtime.sendMessage(msg).catch(() => {});
+      } catch (e) {
+        // Extension reloaded or removed.
+      }
+    }
+
+    // The glass in the toolbar icon fills while the cells are read (background.js).
+    const busy = () => send({ type: 'whisky:busy', busy: true });
+
+    let reported = null;
+    // Reported once for the same cells and bottle: opening the popup again
+    // shouldn't look the bottle up again.
+    function report(result) {
+      const key = JSON.stringify([result.url, result.status, result.whisky, result.error]);
+      if (key === reported) {
+        send({ type: 'whisky:busy', busy: false });
+        return result;
+      }
+      reported = key;
+      send({ type: 'whisky:detection', result });
+      return result;
+    }
+
+    // The detection for no cells, for the sheet itself.
+    function noCells(range, error, more) {
+      const info = S.sheetInfo(location.href);
+      const url = `${location.origin}${location.pathname}#gid=${info.gid}`;
+      return { url, source: 'sheets', range, listing: false, canonical: null, status: 'none', confidence: 0, score: 0, whisky: {}, reasons: [], error, ...more };
+    }
+
+    // Not allowed to read this sheet: the popup asks, and until the user has
+    // chosen for this sheet, the toolbar icon gets a dot (ask, background.js).
+    const notAllowed = (range, decided) => noCells(range, 'notallowed', { ask: !decided });
+
+    async function readSelection() {
+      const range = nameBox();
+      const { allowed, decided } = await consent();
+      if (!allowed) return report(notAllowed(range, decided));
+      if (copied && copied.range === range) return report(copied.result);
+      if (!range) return report(noCells(range, 'noselection'));
+      busy();
+      try {
+        const [rows, text] = await Promise.all([fetchRows(range), rowText(range)]);
+        const labels = await labelsFor(range, rows[0] || []);
+        return report(detectCells(range, rows, labels, `${text}\n${formula()}`));
+      } catch (e) {
+        return report(noCells(range, 'nocells', { detail: String(e.message || e) }));
+      }
+    }
+
+    // Sheets fills in the copied cells as the copy event passes the page; by
+    // the time it reaches the window, they are there to read.
+    addEventListener('copy', async (e) => {
+      const data = e.clipboardData;
+      const range = nameBox();
+      if (!data || !range) return;
+      // Read now: the copied cells are only there during the event.
+      const html = data.getData('text/html');
+      const text = data.getData('text/plain');
+      if (!(await consent()).allowed) return;
+      busy();
+      let rows = S.parseTsv(text);
+      if (/<table/i.test(html)) {
+        const table = new DOMParser().parseFromString(html, 'text/html').querySelector('table');
+        rows = [...table.rows].map((tr) => [...tr.cells].map((td) => td.textContent));
+      }
+      // Links (rich text, or HYPERLINK) are in the HTML only.
+      const [labels, inRows] = await Promise.all([labelsFor(range, rows[0] || []), rowText(range)]);
+      const result = detectCells(range, rows, labels, `${html}\n${inRows}`);
+      copied = { range, result };
+      report(result);
+    });
+
+    // A sheet the user hasn't chosen for yet: the dot on the toolbar icon asks.
+    consent().then(({ allowed, decided }) => {
+      if (!allowed && !decided) report(notAllowed(nameBox(), decided));
+    });
+
+    chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+      if (msg && msg.type === 'whisky:get') {
+        readSelection().then(sendResponse);
+        return true;
+      }
+    });
+  }
+
+  function clean(s) {
+    return (s == null ? '' : String(s)).replace(/\s+/g, ' ').trim();
+  }
 
   scan();
   observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true });

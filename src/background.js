@@ -21,16 +21,25 @@
  */
 'use strict';
 
-importScripts('whiskybase.js', 'known-pages.js');
+importScripts('whiskybase.js', 'known-pages.js', 'sheets.js');
 
 const BADGES = {
   match: { text: 'WB', color: '#1f5fa8', title: 'Found on Whiskybase' },
   whisky: { text: '✓', color: '#2e7d32', title: 'Whisky bottle detected' },
   possible: { text: '?', color: '#c77700', title: 'Possibly a whisky bottle' },
+  ask: { text: '', color: '#777777', title: 'Click to enable bottle analysis for this Google Sheet' },
   none: { text: '', color: '#777777', title: 'No whisky bottle detected' },
 };
 
 const AUTO_MIN_CONFIDENCE = 0.9; // detections below this are only searched on request
+
+// Looked up by itself: a confident detection on a page; in a Google Sheet, any
+// whisky in the cells, since the user picked those cells (a sheet has no shop's
+// signs of a bottle on sale to be confident about).
+function autoLookup(result) {
+  if (result.source === 'sheets') return result.status !== 'none';
+  return result.status === 'whisky' && result.confidence >= AUTO_MIN_CONFIDENCE;
+}
 const CACHE_MS = 60 * 60 * 1000; // reuse a search result for an hour
 const MIN_GAP_MS = 3000; // at least this long between requests to Whiskybase
 const BLOCKED_PAUSE_MS = 2 * 60 * 1000; // no requests of the background's own this long after rate limiting or another check
@@ -40,12 +49,111 @@ const pageUrls = new Map();
 let queue = Promise.resolve();
 let lastRequestAt = 0;
 
+// A detected bottle is marked in the icon itself (a green dot, orange for a
+// possible one) rather than with a ✓ or ? badge, which would cover the glass
+// that fills while the bottle is looked up (see below). WB stays a badge.
+const marks = new Map(); // tabId → 'whisky' | 'possible' | 'ask' (a Google Sheet to choose for)
+
 function setBadge(tabId, key, name) {
   const badge = BADGES[key] || BADGES.none;
-  const title = key === 'none' ? badge.title : `${badge.title}: ${name}`;
-  chrome.action.setBadgeText({ tabId, text: badge.text });
+  const title = key === 'none' || !name ? badge.title : `${badge.title}: ${name}`;
+  const mark = MARK_COLORS[key] ? key : null;
+  chrome.action.setBadgeText({ tabId, text: mark ? '' : badge.text });
   chrome.action.setBadgeBackgroundColor({ tabId, color: badge.color });
   chrome.action.setTitle({ tabId, title: `Bottle lookup for Whiskybase – ${title}` });
+  if (mark) marks.set(tabId, mark);
+  else marks.delete(tabId);
+  if (!busyTabs.has(tabId)) showIcon(tabId);
+}
+
+// ---------------------------------------------------------------------------
+// The toolbar icon, drawn here (on an OffscreenCanvas, from icons/icon.svg in
+// its 128 units) when it shows more than the plain icon: the mark for a
+// detected bottle, and the glass filling up, over and over, while a tab's
+// bottle is looked up on Whiskybase (and, in Google Sheets, while the copied
+// or selected cells are read).
+
+const ICON_PATHS = { 16: '/icons/icon16.png', 32: '/icons/icon32.png' };
+const GLASS = 'M46 16H82C80 26 78 34 81 44C90 58 96 70 94 82C92 92 84 96 78 97L77 102C83 103 88 105 88 109C88 112 86 113 84 113H44C42 113 40 112 40 109C40 105 45 103 51 102L50 97C44 96 36 92 34 82C32 70 38 58 47 44C50 34 48 26 46 16Z';
+const WHISKY = 'M42 64H86C90 72 90 80 88 84C85 90 78 92 70 92H58C50 92 43 90 40 84C38 80 38 72 42 64Z';
+const MARK_COLORS = { whisky: '#22c55e', possible: '#f59e0b', ask: '#22c55e' };
+const BUSY_LEVELS = [92, 88, 84, 80, 76, 72, 68, 64, 60, 56, 52, 52, 52, 52]; // the whisky's surface, empty to full and a moment full
+const BUSY_FRAME_MS = 110;
+const BUSY_MAX_MS = 60 * 1000; // in case the end is never heard of (the worker restarted, say)
+const busyTabs = new Map(); // tabId → { timer, until, frame }
+const iconImages = new Map();
+
+/** The icon at 16 and 32 pixels: the whisky up to `level` (null: as in the icon), with a mark for `mark` (or none). */
+function drawIcon(level, mark) {
+  const key = `${level}|${mark}`;
+  if (iconImages.has(key)) return iconImages.get(key);
+  const glass = new Path2D(GLASS);
+  const inside = new Path2D(); // within the glass's walls
+  inside.addPath(glass, new DOMMatrix().translate(64, 64).scale(0.9, 0.92).translate(-64, -64));
+  const color = MARK_COLORS[mark];
+  const images = {};
+  for (const size of [16, 32]) {
+    const ctx = new OffscreenCanvas(size, size).getContext('2d');
+    ctx.scale(size / 128, size / 128);
+    ctx.fillStyle = '#7a3e12';
+    ctx.beginPath();
+    ctx.roundRect(4, 4, 120, 120, 26);
+    ctx.fill();
+    ctx.fillStyle = '#fff6e6';
+    ctx.fill(glass);
+    ctx.fillStyle = '#e39b2d';
+    if (level == null) {
+      ctx.fill(new Path2D(WHISKY));
+    } else {
+      // From the bottom of the bowl up to the whisky's surface.
+      ctx.save();
+      ctx.clip(inside);
+      ctx.fillRect(0, level, 128, 92 - level);
+      ctx.restore();
+    }
+    if (color) {
+      // A notification dot in the top right corner.
+      ctx.fillStyle = color;
+      ctx.strokeStyle = '#7a3e12';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(104, 24, 20, 0, 2 * Math.PI);
+      ctx.fill();
+      ctx.stroke();
+    }
+    images[size] = ctx.getImageData(0, 0, size, size);
+  }
+  iconImages.set(key, images);
+  return images;
+}
+
+/** The tab's icon: its mark, and the whisky up to `level` while busy. */
+function showIcon(tabId, level = null) {
+  const mark = marks.get(tabId) || null;
+  const icon = level == null && !mark ? { path: ICON_PATHS } : { imageData: drawIcon(level, mark) };
+  return chrome.action.setIcon({ tabId, ...icon }).catch(() => stopBusy(tabId)); // the tab may be gone
+}
+
+function startBusy(tabId) {
+  if (!Number.isInteger(tabId)) return;
+  const running = busyTabs.get(tabId);
+  if (running) return void (running.until = Date.now() + BUSY_MAX_MS);
+  const entry = { until: Date.now() + BUSY_MAX_MS, frame: 0 };
+  const tick = () => {
+    if (Date.now() > entry.until) return stopBusy(tabId);
+    showIcon(tabId, BUSY_LEVELS[entry.frame++ % BUSY_LEVELS.length]);
+  };
+  entry.timer = setInterval(tick, BUSY_FRAME_MS);
+  busyTabs.set(tabId, entry);
+  tick();
+}
+
+function stopBusy(tabId) {
+  const entry = busyTabs.get(tabId);
+  if (!entry) return;
+  clearInterval(entry.timer);
+  busyTabs.delete(tabId);
+  showIcon(tabId);
 }
 
 // ---------------------------------------------------------------------------
@@ -191,6 +299,7 @@ const brief = (r) =>
 const tabOf = (slot) => Number.parseInt(slot, 10);
 
 async function setLookup(tabId, lookup) {
+  if (Number.isInteger(tabId)) (lookup.state === 'searching' ? startBusy : stopBusy)(tabId);
   await chrome.storage.session.set({ [`lookup:${tabId}`]: lookup });
   if (lookup.state === 'match') refreshPageMenu();
 }
@@ -202,6 +311,7 @@ async function setLookup(tabId, lookup) {
  * outcome already in hand (read from such a tab).
  */
 async function lookup(tabId, pageUrl, whisky, searched) {
+  if (whisky && whisky.wbId) return lookupById(tabId, pageUrl, whisky.wbId);
   const query = Whiskybase.buildQuery(whisky);
   const base = { pageUrl, query, searchUrl: Whiskybase.searchUrl(query) };
   if (!query) return setLookup(tabId, { ...base, state: 'error', error: 'Nothing to search for' });
@@ -230,6 +340,26 @@ async function lookup(tabId, pageUrl, whisky, searched) {
   if (match && Number.isInteger(tabId)) setBadge(tabId, 'match', `${Whiskybase.displayId(match.id)} ${match.text}`);
 }
 
+/**
+ * A bottle whose Whiskybase ID is known already (from a Google Sheet's cells):
+ * no search, its page is the match. Stored as a lookup like any other.
+ */
+async function lookupById(tabId, pageUrl, id) {
+  const url = Whiskybase.WHISKY_URL + id;
+  const base = { pageUrl, query: '', searchUrl: url, byId: true };
+  if (!(await chrome.permissions.contains({ origins: Whiskybase.HOSTS }))) {
+    return setLookup(tabId, { ...base, state: 'noaccess' });
+  }
+  await setLookup(tabId, { ...base, state: 'searching' });
+  const r = await cachedFetch(`bottle:${id}`, url, Whiskybase.analyseBottleHtml);
+  if (pageUrls.get(tabId) !== pageUrl) return; // moved on meanwhile
+  if (r.state !== 'ok') return setLookup(tabId, { ...base, state: r.state, error: r.error, status: r.status });
+  if (!r.page.name) return setLookup(tabId, { ...base, state: 'error', error: `No bottle WB${id} on Whiskybase` });
+  const match = { id, url, text: r.page.name, rating: r.page.rating, photo: r.page.photo };
+  await setLookup(tabId, { ...base, state: 'match', total: 1, cached: !!r.cached, match, candidates: [match] });
+  if (Number.isInteger(tabId)) setBadge(tabId, 'match', `${Whiskybase.displayId(id)} ${match.text}`);
+}
+
 // ---------------------------------------------------------------------------
 // Bottles matched before, by page address (known:<key>), so that a list of
 // bottles linking to those pages can show them with their rating (content.js).
@@ -252,6 +382,7 @@ async function pageCanonical(tabId, pageUrl) {
 // address, so a parameter the page's canonical address leaves out doesn't count.
 // Not a home page, which some sites give as every page's canonical address.
 async function rememberMatch(tabId, pageUrl, match) {
+  if (SheetCells.isSheet(pageUrl)) return; // cells in a spreadsheet: no page that lists link to
   const key = KnownPages.key(pageUrl);
   if (!key) return;
   const keys = [`known:${key}`];
@@ -570,19 +701,32 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return void storeDetected(sender.tab.id, msg.result);
   }
 
+  // In Google Sheets: reading the copied or selected cells (busy: false when
+  // they turn out to be the cells reported last, so no detection follows).
+  if (msg.type === 'whisky:busy' && sender.tab && sender.frameId === 0) {
+    const tabId = sender.tab.id;
+    if (msg.busy) return void startBusy(tabId);
+    chrome.storage.session.get(`lookup:${tabId}`).then((r) => {
+      const lk = r[`lookup:${tabId}`];
+      if (!lk || lk.state !== 'searching') stopBusy(tabId);
+    });
+    return;
+  }
+
   if (msg.type !== 'whisky:detection' || !sender.tab || sender.frameId !== 0) return;
   const tabId = sender.tab.id;
-  const { status, whisky, confidence, url, listing } = msg.result;
+  const { status, whisky, url } = msg.result;
   if (Whiskybase.isWhiskybasePage(url)) return;
-  setBadge(tabId, status, whisky.name);
+  setBadge(tabId, msg.result.ask ? 'ask' : status, whisky.name);
   storeDetected(tabId, msg.result);
 
   const previousUrl = pageUrls.get(tabId);
   pageUrls.set(tabId, url);
-  if (status === 'whisky' && confidence >= AUTO_MIN_CONFIDENCE) {
+  if (autoLookup(msg.result)) {
     lookup(tabId, url, whisky);
-  } else if (previousUrl !== url) {
-    chrome.storage.session.remove([`lookup:${tabId}`, `shown:${tabId}`]);
+  } else {
+    stopBusy(tabId);
+    if (previousUrl !== url) chrome.storage.session.remove([`lookup:${tabId}`, `shown:${tabId}`]);
   }
 });
 
@@ -606,6 +750,8 @@ chrome.tabs.onActivated.addListener(async ({ tabId }) => {
 });
 
 chrome.tabs.onRemoved.addListener(async (tabId) => {
+  stopBusy(tabId);
+  marks.delete(tabId);
   pageUrls.delete(tabId);
   pageUrls.delete(`${tabId}-card`);
   chrome.storage.session.remove([`lookup:${tabId}`, `lookup:${tabId}-card`, `detected:${tabId}`, `menu:${tabId}`]);
@@ -630,7 +776,7 @@ const AUTO_SCRIPT = {
   id: 'detector',
   matches: ALL_SITES,
   excludeMatches: Whiskybase.OWN_PAGES,
-  js: ['src/detector.js', 'src/smws.js', 'src/content.js'],
+  js: ['src/detector.js', 'src/smws.js', 'src/sheets.js', 'src/content.js'],
   runAt: 'document_idle',
 };
 
@@ -659,6 +805,48 @@ chrome.storage.onChanged.addListener((changes, area) => {
 chrome.permissions.onAdded.addListener(async () => {
   if (await chrome.permissions.contains({ origins: ALL_SITES })) await chrome.storage.local.set({ autoCheck: true });
   syncAutoCheck();
+});
+
+// --- Google Sheets: the dot on a new sheet -----------------------------------
+// Without automatic checking, nothing of the extension runs on a sheet until
+// its icon is clicked, so declarative rules (which need no access to the page)
+// give the icon its dot on any Google Sheet the user hasn't chosen for yet:
+// one rule for all sheets, and one of a higher priority, whose plain icon wins,
+// for the sheets enabled or disabled already (sheet:<id>). An icon set for the
+// tab (setBadge) goes before both; Chrome drops it as the tab navigates.
+
+const SHEET_URL = '^https://docs\\.google\\.com/spreadsheets/(?:u/\\d+/)?d/';
+
+async function syncSheetRules() {
+  const decided = Object.keys(await chrome.storage.local.get(null))
+    .filter((k) => k.startsWith('sheet:'))
+    .map((k) => k.slice('sheet:'.length))
+    .filter((id) => /^[\w-]+$/.test(id));
+  const pageOf = (re) => new chrome.declarativeContent.PageStateMatcher({ pageUrl: { hostEquals: 'docs.google.com', urlMatches: re } });
+  const rules = [{ id: 'sheet-new', priority: 100, conditions: [pageOf(SHEET_URL)], actions: [new chrome.declarativeContent.SetIcon({ imageData: drawIcon(null, 'ask') })] }];
+  if (decided.length) {
+    rules.push({
+      id: 'sheet-decided',
+      priority: 200,
+      conditions: [pageOf(`${SHEET_URL}(?:${decided.join('|')})(?:[/?#]|$)`)],
+      actions: [new chrome.declarativeContent.SetIcon({ imageData: drawIcon(null, null) })],
+    });
+  }
+  // The rules' methods take callbacks rather than returning promises.
+  const event = chrome.declarativeContent.onPageChanged;
+  const call = (method, ...args) =>
+    new Promise((resolve, reject) => event[method](...args, () => (chrome.runtime.lastError ? reject(chrome.runtime.lastError) : resolve())));
+  try {
+    await call('removeRules', undefined);
+    await call('addRules', rules);
+  } catch (e) {
+    console.warn('Google Sheets rules:', e);
+  }
+}
+
+chrome.runtime.onInstalled.addListener(syncSheetRules);
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && Object.keys(changes).some((k) => k.startsWith('sheet:'))) syncSheetRules();
 });
 
 // --- Welcome page ----------------------------------------------------------

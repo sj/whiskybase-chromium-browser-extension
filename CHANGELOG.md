@@ -4,14 +4,14 @@ For each release, changes are listed below. When a release is published, the cha
 
 ## Under development (not released yet)
 
-- A welcome page opens when the extension is installed. It explains what the extension does and what to expect, and helps with two steps that make it visible: pinning its icon to the toolbar, and allowing it to check every page automatically. It is also the extension's options page (right-click the icon → Options), and the popup links to it ("Options & help").
-- The **Check every page automatically** setting moved from the popup to the welcome page: its button has a checkbox that shows whether it is on, and turns it off again. In its place, the popup shows a banner at the top while the extension doesn't check every page, and another while it isn't pinned. Both open the welcome page, where the step they're about flashes, and can be dismissed until the browser restarts, or until that step is undone (unpinning the icon, or turning automatic checking off).
-- The popup always has the same width, so it no longer changes size as it opens.
+- **Google Sheets support**: select the cells of a bottle in your collection and click the extension's icon to see that bottle and its Whiskybase match. The column headings say what each cell is. The extension only reads data from sheets on which it is explicitly enabled. See README-Google-Sheets.md for more information.
+- Right-click any page for a new menu entry: **Identify whisky on this page**. If you right-click an image that clearly belongs to a single bottle (e.g. on a list of bottles), the menu will show **Identify this bottle of whisky** for fetching information just for that bottle.
+- A **welcome page** opens when the extension is installed. It explains what the extension does and what to expect, and helps with two steps that make the extension more useful: pinning its icon to the browser toolbar, and allowing it to check every page automatically (which was previously shown in the extension popup). This new welcome/settings page is also linked from the extension popup.
+- **Icon changes**: while the extension searches Whiskybase or fetches Google Sheets data, the glass in its toolbar icon animates to indicate work in progress. A detected bottle is now marked with a green dot on the icon (orange for a possible one) instead of a ✓ or ? badge.
 - **Clear stored bottle data** moved from the popup to the welcome page, under "Your privacy".
-- On a list of whisky bottles (a shop's whisky section, an auction), the popup now suggests opening the page of a specific bottle, and on pages that can't be scanned at all it suggests visiting an online whisky shop or auction.
-
+- Various detection/matching improvements, as well as minor UX improvements.
 - Next to the Whiskybase ID's copy icon, a link icon copies the bottle's Whiskybase URL to the clipboard.
-- Right-click any page for a new menu entry: **Identify whisky on this page** on a page the extension hasn't checked yet, **Show bottle info and Whiskybase match** or **Show whisky bottle information** on a bottle's page, which open the extension's popup. On a list of bottles, right-click a bottle's photo or link and choose **Identify this bottle of whisky**: the extension reads that bottle's own page and shows it, with its Whiskybase match.
+
 
 ## 0.4.0
 
